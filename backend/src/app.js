@@ -49,7 +49,7 @@ app.use("/api/blogs", blogRoutes);
 app.use("/api/categories", categoryRoutes);
 app.use("/api/posts", postRouter);
 app.use("/api/me", meRouter);
-app.use("/api/interactions", interactionRoutes);
+app.use("/api", interactionRoutes);
 app.use("/api/admin", adminRoutes);
 app.use(
   express.static(fileURLToPath(new URL("../../Frontend/", import.meta.url)), {

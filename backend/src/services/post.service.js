@@ -1,4 +1,8 @@
 import crypto from "crypto";
+import mongoose from "mongoose";
+import { Comment, COMMENT_STATUS } from "../models/Comment.js";
+import { Reaction } from "../models/Reaction.js";
+import { textFilter } from "../utils/search.js";
 import { Post, POST_STATUS } from "../models/Post.js";
 import { Blog, BLOG_STATUS } from "../models/Blog.js";
 import { User, USER_STATUS } from "../models/User.js";
@@ -43,7 +47,6 @@ export async function createPost(user, data = {}) {
   if (!category)
     throw new AppError("La categoría no existe o está inactiva", 400);
 
-  // Slug único: título + sufijo aleatorio corto
   const slug = `${toSlug(fields.title) || "articulo"}-${crypto.randomBytes(2).toString("hex")}`;
 
   return Post.create({
@@ -53,17 +56,16 @@ export async function createPost(user, data = {}) {
     tags: normalizeTags(data.tags),
     blogId: blog._id,
     authorId: user._id,
-    status: POST_STATUS.DRAFT, // siempre nace como borrador
+    status: POST_STATUS.DRAFT,
   });
 }
 
 export async function listMyPosts(
   userId,
-  { status, page = 1, limit = 10 } = {},
+  { status, q, page = 1, limit = 10 } = {},
 ) {
-  const filter = { authorId: userId };
+  const filter = { authorId: userId, ...textFilter(q, ["title"]) };
 
-  // Acepta los estados en inglés o los del front en español
   const st = STATUS_ALIASES[status] ?? status;
   if (Object.values(POST_STATUS).includes(st)) filter.status = st;
 
@@ -97,6 +99,9 @@ export async function setPublished(postId, userId, published = true) {
       403,
     );
 
+  if (post.status === POST_STATUS.ARCHIVED)
+    throw new AppError("Una publicación archivada no se puede publicar", 409);
+
   if (published) {
     if (!post.title || post.content.length < MIN_CONTENT_TO_PUBLISH) {
       throw new AppError(
@@ -105,7 +110,7 @@ export async function setPublished(postId, userId, published = true) {
       );
     }
     post.status = POST_STATUS.PUBLISHED;
-    if (!post.publishedAt) post.publishedAt = new Date(); // la fecha original no se pisa
+    if (!post.publishedAt) post.publishedAt = new Date();
   } else {
     post.status = POST_STATUS.DRAFT;
   }
@@ -142,6 +147,9 @@ export async function listPublicPosts(query = {}) {
   const category = param(query.category, "category");
   const tag = param(query.tag, "tag");
   const author = param(query.author, "author");
+  const blogId = param(query.blogId, "blogId");
+  if (blogId && !mongoose.isValidObjectId(blogId))
+    throw new AppError('El parámetro "blogId" no es válido', 400);
   const p = Math.max(parseInt(query.page) || 1, 1);
   const l = Math.min(Math.max(parseInt(query.limit) || 9, 1), 50);
 
@@ -150,16 +158,15 @@ export async function listPublicPosts(query = {}) {
     pagination: { page: p, limit: l, total: 0, totalPages: 0 },
   };
 
-  // El servidor fija la visibilidad; el cliente nunca elige el estado
   const filter = { status: POST_STATUS.PUBLISHED };
 
-  // Los inactivos son pocos: se excluyen por id
   const [hiddenUsers, hiddenBlogs, hiddenCats] = await Promise.all([
     User.find({ status: { $ne: USER_STATUS.ACTIVE } }).distinct("_id"),
     Blog.find({ status: { $ne: BLOG_STATUS.ACTIVE } }).distinct("_id"),
     Category.find({ status: { $ne: CATEGORY_STATUS.ACTIVE } }).distinct("_id"),
   ]);
   filter.blogId = { $nin: hiddenBlogs };
+  if (blogId) filter.blogId.$eq = new mongoose.Types.ObjectId(blogId);
 
   if (category) {
     const cat = await Category.findOne({
@@ -188,7 +195,7 @@ export async function listPublicPosts(query = {}) {
 
   const [items, total] = await Promise.all([
     Post.find(filter)
-      .select("-content") // el listado no lleva el artículo completo
+      .select("-content")
       .sort({ publishedAt: -1, _id: -1 })
       .skip((p - 1) * l)
       .limit(l)
@@ -208,7 +215,6 @@ export async function getPublicPost(slug) {
     status: POST_STATUS.PUBLISHED,
   }).populate(PUBLIC_POPULATE);
 
-  // Mismo 404 si no existe, es borrador/archivado o su autor, blog o categoría están inactivos
   if (!post || !post.authorId || !post.blogId || !post.categoryId) {
     throw new AppError("Publicación no encontrada", 404);
   }
@@ -227,7 +233,6 @@ async function findOwnedPost(postId, userId) {
 }
 
 export async function getMyPost(postId, userId) {
-  // La propiedad se aplica en la consulta: un post ajeno responde 404
   const post = await Post.findOne({ _id: postId, authorId: userId }).populate(
     "categoryId",
     "name slug",
@@ -278,10 +283,25 @@ export async function updatePost(postId, userId, data = {}) {
 export async function archivePost(postId, userId) {
   const post = await findOwnedPost(postId, userId);
   if (post.status !== POST_STATUS.ARCHIVED) {
-    post.status = POST_STATUS.ARCHIVED; // borrado lógico: el documento se conserva
+    post.status = POST_STATUS.ARCHIVED;
     await post.save();
   }
   return post;
+}
+
+export async function getMyStats(userId) {
+  const posts = await Post.find({ authorId: userId }).select("status");
+  const ids = posts.map((p) => p._id);
+  const [comments, reactions] = await Promise.all([
+    Comment.countDocuments({ postId: { $in: ids }, status: COMMENT_STATUS.VISIBLE }),
+    Reaction.countDocuments({ postId: { $in: ids } }),
+  ]);
+  return {
+    posts: posts.filter((p) => p.status !== POST_STATUS.ARCHIVED).length,
+    drafts: posts.filter((p) => p.status === POST_STATUS.DRAFT).length,
+    comments,
+    reactions,
+  };
 }
 
 export async function findPublicPostById(postId) {

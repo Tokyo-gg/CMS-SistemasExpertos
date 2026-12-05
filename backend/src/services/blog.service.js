@@ -63,7 +63,6 @@ export async function updateBlog(blogId, userId, data = {}) {
   const blog = await Blog.findById(blogId);
   if (!blog) throw new AppError('Blog no encontrado', 404);
 
-  // Regla de propiedad: el dueño sale de la BD, el usuario sale del token
   if (!blog.ownerId.equals(userId)) {
     throw new AppError('No tienes permiso para modificar este blog', 403);
   }
@@ -79,8 +78,10 @@ export async function updateBlog(blogId, userId, data = {}) {
   }
 
   if (updates.slug !== undefined) {
-    updates.slug = toSlug(updates.slug);
-    if (!updates.slug) throw new AppError('Slug inválido', 400);
+    if (toSlug(updates.slug) !== blog.slug) {
+      throw new AppError('La dirección del blog no se puede cambiar', 409);
+    }
+    delete updates.slug;
   }
 
   if (Object.keys(updates).length === 0) {

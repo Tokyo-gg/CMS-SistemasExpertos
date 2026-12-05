@@ -25,6 +25,27 @@ export const date = x =>
     ? new Intl.DateTimeFormat('es', { dateStyle: 'medium' }).format(new Date(x))
     : 'Sin fecha';
 
+export function monogram(value = '') {
+  const clean = String(value || '').trim();
+  return clean ? clean[0].toUpperCase() : 'P';
+}
+
+export function slugify(value = '') {
+  return String(value || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 100);
+}
+
+export function readingStats(text = '') {
+  const words = String(text || '').trim().split(/\s+/).filter(Boolean).length;
+  const minutes = Math.max(1, Math.ceil(words / 200));
+  return { words, minutes };
+}
+
 export function token() {
   try {
     return localStorage.getItem('punto_token');
@@ -89,7 +110,7 @@ export async function api(path, { method = 'GET', body, signal, ...rest } = {}) 
     }
 
     if (!response.ok) {
-      const e = new Error(({
+      const e = new Error(data?.message || ({
         400: 'Revisa los datos introducidos.',
         401: 'Inicia sesión para continuar.',
         403: 'No tienes permiso para esta acción.',
@@ -125,29 +146,60 @@ export async function api(path, { method = 'GET', body, signal, ...rest } = {}) 
 
 export function notice(el, message, type = 'danger') {
   el.replaceChildren();
-  const p = document.createElement('div');
-  p.className = 'alert alert-' + type;
-  p.setAttribute('role', type === 'danger' ? 'alert' : 'status');
-  p.textContent = message;
-  el.append(p);
+  const box = document.createElement('div');
+  box.className = 'alert alert-' + type;
+  box.setAttribute('role', type === 'danger' ? 'alert' : 'status');
+  box.textContent = message;
+  el.append(box);
 }
 
 export function loading(el) {
-  el.innerHTML = '<div class="state" role="status"><span class="spinner-border spinner-border-sm" aria-hidden="true"></span> Cargando…</div>';
+  el.innerHTML =
+    '<div class="state-box" role="status">' +
+    '<span class="spinner-border spinner-border-sm" aria-hidden="true"></span>' +
+    '<p>Cargando…</p>' +
+    '</div>';
 }
 
 export function empty(el, message = 'Todavía no hay contenido para mostrar.') {
-  el.innerHTML = '<div class="state"><i class="bi bi-journal-text" aria-hidden="true"></i><p>' + escapeHTML(message) + '</p></div>';
+  el.innerHTML =
+    '<div class="state-box">' +
+    '<p>' + escapeHTML(message) + '</p>' +
+    '</div>';
 }
 
 export function failure(el, e, retry) {
-  notice(el, e.message);
+  el.replaceChildren();
+
+  const banner = document.createElement('div');
+  banner.className = 'alert alert-danger error-banner';
+  banner.setAttribute('role', 'alert');
+
+  const textWrap = document.createElement('span');
+  textWrap.className = 'error-banner-text';
+  textWrap.innerHTML = '<i class="bi bi-exclamation-triangle-fill" aria-hidden="true"></i>';
+
+  const msg = document.createElement('span');
+  msg.textContent = e?.message || 'Ocurrió un error al cargar los datos.';
+  textWrap.append(msg);
+  banner.append(textWrap);
+
   if (retry) {
     const b = document.createElement('button');
-    b.className = 'btn btn-outline-primary';
+    b.type = 'button';
+    b.className = 'filtro filtro--sm';
     b.textContent = 'Reintentar';
     b.onclick = retry;
-    el.append(b);
+    banner.append(b);
+  }
+
+  if (el.classList.contains('row')) {
+    const col = document.createElement('div');
+    col.className = 'col-12';
+    col.append(banner);
+    el.append(col);
+  } else {
+    el.append(banner);
   }
 }
 
@@ -160,7 +212,7 @@ export async function submit(form, task, message = 'Cambios guardados.') {
   const controls = [...form.querySelectorAll('input,select,textarea,button')].map(el => [el, el.disabled]);
 
   form.dataset.submitting = 'true';
-  controls.forEach(([el]) => el.disabled = true);
+  controls.forEach(([el]) => { el.disabled = true; });
   notice(status, 'Guardando…', 'info');
 
   try {
@@ -178,7 +230,7 @@ export async function submit(form, task, message = 'Cambios guardados.') {
       }
     }
   } finally {
-    controls.forEach(([el, disabled]) => el.disabled = disabled);
+    controls.forEach(([el, disabled]) => { el.disabled = disabled; });
     delete form.dataset.submitting;
   }
 }
@@ -196,12 +248,18 @@ export function confirmAction(title, message) {
     }
 
     let yes = false;
+    let shown = false;
     const modal = bootstrap.Modal.getOrCreateInstance(el);
     const ok = $('#confirm-ok');
 
+    el.addEventListener('shown.bs.modal', () => {
+      shown = true;
+      if (yes) modal.hide();
+    }, { once: true });
+
     ok.onclick = () => {
       yes = true;
-      modal.hide();
+      if (shown) modal.hide();
     };
 
     el.addEventListener('hidden.bs.modal', () => {
@@ -219,26 +277,41 @@ export function pager(el, data, page, onChange) {
   const totalPages = Number(d?.pagination?.totalPages ?? 1);
   if (totalPages <= 1) return;
 
-  for (const [label, target] of [
-    ['Anterior', page - 1],
-    [`Página ${page} de ${totalPages}`, 0],
-    ['Siguiente', page + 1]
-  ]) {
-    const b = document.createElement('button');
-    b.className = 'btn btn-outline-secondary';
-    b.textContent = label;
-    b.disabled = target < 1 || target > totalPages;
-    b.onclick = () => onChange(target);
-    el.append(b);
-  }
+  const prev = document.createElement('button');
+  prev.type = 'button';
+  prev.className = 'filtro filtro--sm';
+  prev.textContent = '← Anterior';
+  prev.disabled = page <= 1;
+  prev.onclick = () => onChange(page - 1);
+
+  const info = document.createElement('span');
+  info.className = 'pagination-info';
+  info.textContent = `Página ${page} de ${totalPages}`;
+
+  const next = document.createElement('button');
+  next.type = 'button';
+  next.className = 'filtro filtro--sm';
+  next.textContent = 'Siguiente →';
+  next.disabled = page >= totalPages;
+  next.onclick = () => onChange(page + 1);
+
+  el.append(prev, info, next);
 }
 
-export const statusBadge = s =>
-  '<span class="badge status-' +
-  escapeHTML(['borrador', 'publicado', 'archivado'].includes(s) ? s : 'neutral') +
-  '">' +
-  escapeHTML(s || 'Sin estado') +
-  '</span>';
+const STATUS = {
+  draft: ['borrador', 'borrador'],
+  published: ['publicado', 'publicado'],
+  archived: ['archivado', 'archivado'],
+  active: ['activo', 'publicado'],
+  inactive: ['inactivo', 'archivado'],
+  visible: ['visible', 'publicado'],
+  hidden: ['oculto', 'archivado']
+};
+
+export const statusBadge = s => {
+  const [label, css] = STATUS[s] ?? [s || 'Sin estado', 'neutral'];
+  return '<span class="status-tag status-' + css + '">' + escapeHTML(label) + '</span>';
+};
 
 export function query(values) {
   const p = new URLSearchParams();

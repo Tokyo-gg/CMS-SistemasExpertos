@@ -7,6 +7,7 @@ import {
   escapeHTML as e,
   safeURL,
   date,
+  readingStats,
   loading,
   empty,
   failure,
@@ -36,29 +37,54 @@ if (document.body.dataset.page === 'post') {
 
       const list = items(d);
       if (!list.length) {
-        empty($('#comments-list'), 'Sé la primera persona en compartir una idea.');
+        empty($('#comments-list'), 'Sé la primera persona en dejar un comentario.');
       } else {
-        $('#comments-list').innerHTML = list.map(c =>
-          '<article class="comment"><div class="d-flex justify-content-between gap-3"><strong>' +
-          e(c.author?.name || 'Usuario') +
-          '</strong><time>' +
-          e(date(c.createdAt)) +
-          '</time></div><p class="mt-3 preserve">' +
-          e(c.body) +
-          '</p>' +
-          (currentUser() && (
-            ['admin', 'administrador'].includes(currentUser().role) ||
-            String(idOf(currentUser())) === String(post.authorId?._id || post.authorId || idOf(post.author))
-          )
-            ? '<button class="btn btn-sm btn-outline-danger" data-moderate="' + e(idOf(c)) + '">Ocultar comentario</button>'
-            : '') +
-          '</article>'
-        ).join('');
+        $('#comments-list').innerHTML = list.map(c => {
+          const authorName = c.authorId?.name || 'Usuario';
+          const canModerate = currentUser() && (
+            currentUser().role === 'admin' ||
+            [idOf(post.authorId), idOf(c.authorId)].includes(idOf(currentUser()))
+          );
+          return (
+            '<article class="comment-item">' +
+            '<div class="comment-head">' +
+            '<strong>' + e(authorName) + '</strong>' +
+            '<time class="footer-note">' + e(date(c.createdAt)) + '</time>' +
+            '</div>' +
+            '<p class="comment-body preserve">' + e(c.body) + '</p>' +
+            (canModerate
+              ? '<button type="button" class="enlace enlace--peligro" data-moderate="' + e(idOf(c)) + '">Ocultar comentario</button>'
+              : '') +
+            '</article>'
+          );
+        }).join('');
       }
 
       pager($('#comment-pages'), d, page, comments);
     } catch (err) {
       if (rev === revision) failure($('#comments-list'), err, () => comments(page));
+    }
+  }
+
+  const reactionsPath = () => '/posts/' + encodeURIComponent(idOf(post)) + '/reactions';
+  let liked = false;
+
+  function showReactions({ counts, mine = [] }) {
+    liked = mine.includes('like');
+    const total = counts?.like ?? 0;
+    const btn = $('#like');
+    btn.innerHTML =
+      '<i class="bi ' + (liked ? 'bi-heart-fill' : 'bi-heart') + '" aria-hidden="true"></i>' +
+      '<span>' + (liked ? 'Te gusta' : 'Me gusta') + ' · ' + e(total) + '</span>';
+    btn.setAttribute('aria-pressed', String(liked));
+    btn.disabled = !currentUser();
+  }
+
+  async function reactions() {
+    try {
+      showReactions(payload(await api(reactionsPath())));
+    } catch (err) {
+      notice($('#interaction-status'), err.message);
     }
   }
 
@@ -68,34 +94,42 @@ if (document.body.dataset.page === 'post') {
     try {
       if (!slug) throw new Error('Falta la URL del artículo.');
 
-      post = payload(await api('/posts/' + encodeURIComponent(slug)));
+      post = payload(await api('/posts/' + encodeURIComponent(slug))).post;
       await ready;
+
+      const authorName = post.authorId?.name || 'Autor';
+      const { minutes } = readingStats(post.content || '');
 
       $('#article-title').textContent = post.title;
       document.title = post.title + ' · Punto';
-      $('#article-meta').textContent = (post.author?.name || 'Autor') + ' · ' + date(post.publishedAt);
-      $('#article-category').textContent = post.category?.name || 'Publicación';
+      $('#article-meta').textContent = `${authorName} · ${date(post.publishedAt)} · ${minutes} min de lectura`;
+      $('#article-category').textContent = post.categoryId?.name || 'Publicación';
       $('#article-content').textContent = post.content || '';
-      $('#article-tags').textContent = (post.tags || []).map(t => '#' + t).join('  ');
+
+      const tagsHost = $('#article-tags');
+      const tagList = post.tags || [];
+      if (tagList.length) {
+        tagsHost.innerHTML = tagList.map(t =>
+          '<a class="topic-link" href="index.html?tag=' + encodeURIComponent(t) + '">#' + e(t) + '</a>'
+        ).join('');
+      } else {
+        tagsHost.replaceChildren();
+      }
 
       const url = safeURL(post.coverUrl);
-      $('#article-cover').hidden = !url;
+      const cover = $('#article-cover');
+      cover.hidden = !url;
       if (url) {
-        $('#article-cover').src = url;
-        $('#article-cover').onerror = () => {
-          $('#article-cover').hidden = true;
-        };
+        cover.src = url;
+        cover.onerror = () => { cover.hidden = true; };
       }
 
-      if (post.blog?.slug) {
-        $('#article-blog').href = 'blog.html?slug=' + encodeURIComponent(post.blog.slug);
-        $('#article-blog').textContent = post.blog.name || 'Ver blog';
+      if (post.blogId?.slug) {
+        $('#article-blog').href = 'blog.html?slug=' + encodeURIComponent(post.blogId.slug);
+        $('#article-blog').textContent = post.blogId.name || 'Ver blog';
         $('#article-blog').hidden = false;
+        $('#article-blog-sep').hidden = false;
       }
-
-      $('#like').textContent = (post.reacted ? 'Quitar me gusta' : 'Me gusta') + ' · ' + (post.reactionCount ?? 0);
-      $('#like').setAttribute('aria-pressed', String(!!post.reacted));
-      $('#like').disabled = !currentUser();
 
       $('#comment-form').hidden = !currentUser();
       $('#comment-login').hidden = !!currentUser();
@@ -103,7 +137,8 @@ if (document.body.dataset.page === 'post') {
 
       $('#article').hidden = false;
       $('#article-load').replaceChildren();
-      comments();
+      reactions();
+      comments(1);
     } catch (err) {
       failure($('#article-load'), err, load);
     }
@@ -114,12 +149,10 @@ if (document.body.dataset.page === 'post') {
     b.disabled = true;
 
     try {
-      const d = payload(await api('/posts/' + encodeURIComponent(idOf(post)) + '/reactions', {
-        method: 'POST',
-        body: { type: 'like' }
-      }));
-      b.textContent = (d.reacted ? 'Quitar me gusta' : 'Me gusta') + ' · ' + d.count;
-      b.setAttribute('aria-pressed', String(!!d.reacted));
+      showReactions(payload(await api(
+        reactionsPath() + (liked ? '/like' : ''),
+        liked ? { method: 'DELETE' } : { method: 'PUT', body: { type: 'like' } }
+      )));
       notice($('#interaction-status'), 'Reacción actualizada.', 'success');
     } catch (err) {
       notice($('#interaction-status'), err.message);
@@ -136,7 +169,7 @@ if (document.body.dataset.page === 'post') {
         body: values
       });
       ev.target.reset();
-      await comments();
+      await comments(1);
     }, 'Comentario publicado.');
   };
 
@@ -146,10 +179,7 @@ if (document.body.dataset.page === 'post') {
 
     b.disabled = true;
     try {
-      await api('/comments/' + encodeURIComponent(b.dataset.moderate), {
-        method: 'PATCH',
-        body: { status: 'oculto' }
-      });
+      await api('/comments/' + encodeURIComponent(b.dataset.moderate), { method: 'DELETE' });
       await comments(current);
     } catch (err) {
       notice($('#interaction-status'), err.message);

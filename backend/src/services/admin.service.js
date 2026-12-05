@@ -1,6 +1,9 @@
 import { User, USER_STATUS, USER_ROLES } from "../models/User.js";
 import { Post, POST_STATUS } from "../models/Post.js";
 import { Category } from "../models/Category.js";
+import { Blog, BLOG_STATUS } from "../models/Blog.js";
+import { Comment, COMMENT_STATUS } from "../models/Comment.js";
+import { textFilter } from "../utils/search.js";
 import { STATUS_ALIASES } from "./post.service.js";
 import { AppError } from "../utils/AppError.js";
 import { toSlug } from "../utils/slug.js";
@@ -22,7 +25,7 @@ const result = (items, total, p, l) => ({
 
 export async function listUsers(query = {}) {
   const { p, l } = paging(query);
-  const filter = {};
+  const filter = textFilter(query.q, ["name", "username", "email"]);
   if (Object.values(USER_STATUS).includes(query.status))
     filter.status = query.status;
   if (Object.values(USER_ROLES).includes(query.role)) filter.role = query.role;
@@ -65,7 +68,7 @@ export async function setUserStatus(admin, userId, status) {
 
 export async function listAllPosts(query = {}) {
   const { p, l } = paging(query);
-  const filter = {};
+  const filter = textFilter(query.q, ["title", "slug"]);
   const st = STATUS_ALIASES[query.status] ?? query.status;
   if (Object.values(POST_STATUS).includes(st)) filter.status = st;
 
@@ -100,9 +103,53 @@ export async function setPostStatus(admin, postId, status) {
   return post;
 }
 
-export async function listAllCategories() {
-  return Category.find().sort({ name: 1 });
+export async function listAllCategories(query = {}) {
+  return Category.find(textFilter(query.q, ["name", "slug"])).sort({ name: 1 });
 }
+
+export async function getStats() {
+  const [users, blogs, posts] = await Promise.all([
+    User.countDocuments(),
+    Blog.countDocuments(),
+    Post.countDocuments(),
+  ]);
+  return { users, blogs, posts };
+}
+
+async function listModel(Model, filter, populate, query) {
+  const { p, l } = paging(query);
+  const [items, total] = await Promise.all([
+    Model.find(filter)
+      .sort({ createdAt: -1, _id: -1 })
+      .skip((p - 1) * l)
+      .limit(l)
+      .populate(populate),
+    Model.countDocuments(filter),
+  ]);
+  return result(items, total, p, l);
+}
+
+async function setStatus(admin, Model, allowed, id, status, notFound) {
+  if (!Object.values(allowed).includes(status)) {
+    throw new AppError(`El estado debe ser: ${Object.values(allowed).join(", ")}`, 400);
+  }
+  const doc = await Model.findByIdAndUpdate(id, { status }, { new: true, runValidators: true });
+  if (!doc) throw new AppError(notFound, 404);
+  audit(admin, `${Model.modelName.toLowerCase()}.status=${status}`, id);
+  return doc;
+}
+
+export const listBlogs = (query = {}) =>
+  listModel(Blog, textFilter(query.q, ["name", "slug"]), { path: "ownerId", select: "name username" }, query);
+
+export const setBlogStatus = (admin, id, status) =>
+  setStatus(admin, Blog, BLOG_STATUS, id, status, "Blog no encontrado");
+
+export const listComments = (query = {}) =>
+  listModel(Comment, textFilter(query.q, ["body"]), { path: "authorId", select: "name username" }, query);
+
+export const setCommentStatus = (admin, id, status) =>
+  setStatus(admin, Comment, COMMENT_STATUS, id, status, "Comentario no encontrado");
 
 export async function createCategory(admin, data = {}) {
   if (typeof data.name !== "string" || !data.name.trim()) {
@@ -114,7 +161,6 @@ export async function createCategory(admin, data = {}) {
   const slug = toSlug(data.name);
   if (!slug) throw new AppError("Nombre inválido", 400);
 
-  // Un nombre repetido lo rechaza el índice único del slug (409)
   const category = await Category.create({
     name: data.name,
     slug,
@@ -136,7 +182,7 @@ export async function updateCategory(admin, categoryId, data = {}) {
     }
   }
 
-  await category.save(); // el slug no cambia: las URLs y filtros siguen funcionando
+  await category.save();
   audit(admin, "category.update", categoryId);
   return category;
 }

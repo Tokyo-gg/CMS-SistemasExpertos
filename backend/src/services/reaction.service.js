@@ -11,7 +11,6 @@ const checkType = (type) => {
   }
 };
 
-// El total se cuenta sobre las filas, no con un contador que se incrementa
 async function summary(postId, userId) {
   const [entries, mine] = await Promise.all([
     Promise.all(
@@ -25,9 +24,9 @@ async function summary(postId, userId) {
   return { counts: Object.fromEntries(entries), mine };
 }
 
-export async function getReactions(postId) {
+export async function getReactions(postId, userId) {
   await findPublicPostById(postId);
-  return summary(postId);
+  return summary(postId, userId);
 }
 
 export async function addReaction(postId, userId, type) {
@@ -36,13 +35,13 @@ export async function addReaction(postId, userId, type) {
   try {
     await Reaction.create({ postId, userId, type });
   } catch (e) {
-    if (e.code !== 11000) throw e; // ya existía: el resultado es el mismo
+    if (e.code !== 11000) throw e;
   }
   return summary(postId, userId);
 }
 
 export async function removeReaction(postId, userId, type) {
   checkType(type);
-  await Reaction.deleteOne({ postId, userId, type }); // si no existe, no pasa nada
+  await Reaction.deleteOne({ postId, userId, type });
   return summary(postId, userId);
 }

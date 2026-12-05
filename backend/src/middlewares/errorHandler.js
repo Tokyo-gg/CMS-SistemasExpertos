@@ -3,7 +3,6 @@ import { AppError } from "../utils/AppError.js";
 export function errorHandler(err, req, res, next) {
   let error = err;
 
-  // Errores conocidos de Mongoose y Express
   if (err.name === "ValidationError") {
     const message = Object.values(err.errors)
       .map((e) => e.message)

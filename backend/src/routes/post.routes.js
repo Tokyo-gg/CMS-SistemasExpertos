@@ -8,6 +8,7 @@ import {
   updatePost,
   archivePost,
   getMyPost,
+  getMyStats,
 } from "../controllers/post.controller.js";
 import { authenticate } from "../middlewares/auth.js";
 import { authorize } from "../middlewares/authorize.js";
@@ -24,5 +25,6 @@ postRouter.put("/:id", ...author, updatePost);
 postRouter.delete("/:id", ...author, archivePost);
 
 export const meRouter = Router();
+meRouter.get("/stats", ...author, getMyStats);
 meRouter.get("/posts", ...author, listMyPosts);
 meRouter.get("/posts/:id", ...author, getMyPost);

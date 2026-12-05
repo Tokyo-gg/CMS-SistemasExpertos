@@ -2,7 +2,6 @@ import {
   api,
   payload,
   $,
-  token,
   saveToken,
   submit,
   notice,
@@ -20,24 +19,37 @@ export function setCurrentUser(profile) {
   nav();
 }
 
+function renderRestricted(title, message, href, ctaLabel) {
+  const host = $('#page-status');
+  host.innerHTML =
+    '<section class="restricted-box" role="status">' +
+    '<h2>' + escapeHTML(title) + '</h2>' +
+    '<p>' + escapeHTML(message) + '</p>' +
+    '<a class="btn-guardar" href="' + escapeHTML(href) + '">' + escapeHTML(ctaLabel) + '</a>' +
+    '</section>';
+}
+
 function nav() {
   const auth = $('#nav-account');
   const roles = $('#nav-private');
 
   if (!user) {
     auth.innerHTML =
-      '<a class="btn btn-outline-primary" href="auth.html">Iniciar sesión</a>' +
-      '<a class="btn btn-primary" href="auth.html#register">Crear cuenta</a>';
+      '<a class="enlace" href="auth.html">Iniciar sesión</a>' +
+      '<a class="btn-guardar btn-sm" href="auth.html#register">Crear cuenta</a>';
     roles.hidden = true;
     return;
   }
 
+  const isAdmin = user.role === 'admin';
   roles.hidden = false;
-  auth.innerHTML =
-    '<span class="small text-secondary">' + escapeHTML(user.name) + '</span>' +
-    '<button class="btn btn-outline-secondary" id="logout">Salir</button>';
+  roles.querySelectorAll('a:not(#admin-link)').forEach(a => { a.hidden = isAdmin; });
 
-  $('#admin-link').hidden = !['admin', 'administrador'].includes(user.role);
+  auth.innerHTML =
+    '<span class="user-name">' + escapeHTML(user.name) + '</span>' +
+    '<button type="button" class="filtro filtro--sm" id="logout">Salir</button>';
+
+  $('#admin-link').hidden = !isAdmin;
 
   $('#logout').onclick = () => {
     try {
@@ -56,7 +68,8 @@ export const ready = (async () => {
   } catch (e) {
     if (e.status !== 401) {
       sessionError = e;
-      $('#session-info').textContent = 'No se pudo comprobar la sesión.';
+      const info = $('#session-info');
+      if (info) info.textContent = 'No se pudo comprobar la sesión.';
     }
   }
   nav();
@@ -69,12 +82,12 @@ document.addEventListener('session-expired', () => {
   const area = $('#protected');
   if (area) {
     area.hidden = true;
-    notice($('#page-status'), 'Tu sesión terminó. Vuelve a iniciar sesión.', 'warning');
-    const a = document.createElement('a');
-    a.href = 'auth.html';
-    a.className = 'btn btn-primary';
-    a.textContent = 'Iniciar sesión';
-    $('#page-status').append(a);
+    renderRestricted(
+      'Tu sesión finalizó',
+      'Vuelve a iniciar sesión para continuar trabajando en tu cuenta.',
+      'auth.html',
+      'Iniciar sesión'
+    );
   }
 });
 
@@ -88,7 +101,7 @@ export async function requireUser(admin = false) {
   if (sessionError) {
     failure(
       $('#page-status'),
-      new Error('No se pudo comprobar tu sesión. Intenta conectarte de nuevo.'),
+      new Error('No se pudo comprobar tu sesión. Comprueba la conexión e intenta de nuevo.'),
       () => location.reload()
     );
     return null;
@@ -98,19 +111,39 @@ export async function requireUser(admin = false) {
     const area = $('#protected');
     if (area) area.hidden = true;
 
-    const s = $('#page-status');
-    notice(s, 'Necesitas iniciar sesión para acceder a esta sección.', 'warning');
-
-    const a = document.createElement('a');
-    a.href = 'auth.html?next=' + encodeURIComponent(location.pathname.split('/').pop() + location.search);
-    a.className = 'btn btn-primary';
-    a.textContent = 'Iniciar sesión';
-    s.append(a);
+    const next = encodeURIComponent(location.pathname.split('/').pop() + location.search);
+    renderRestricted(
+      'Inicia sesión para continuar',
+      'Esta sección forma parte del espacio privado de autor y requiere una sesión activa.',
+      'auth.html?next=' + next,
+      'Iniciar sesión'
+    );
     return null;
   }
 
-  if (admin && !['admin', 'administrador'].includes(user.role)) {
-    notice($('#page-status'), 'Esta sección está reservada para administradores.');
+  if (admin && user.role !== 'admin') {
+    const area = $('#protected');
+    if (area) area.hidden = true;
+
+    renderRestricted(
+      'Acceso restringido',
+      'Esta sección está reservada para administradores de la plataforma.',
+      'dashboard.html',
+      'Volver a mi escritorio'
+    );
+    return null;
+  }
+
+  if (!admin && user.role === 'admin') {
+    const area = $('#protected');
+    if (area) area.hidden = true;
+
+    renderRestricted(
+      'Cuenta de administrador',
+      'Las cuentas de administración moderan la comunidad desde el panel administrativo.',
+      'admin.html',
+      'Ir a administración'
+    );
     return null;
   }
 
@@ -119,6 +152,7 @@ export async function requireUser(admin = false) {
 }
 
 function destination() {
+  if (user?.role === 'admin') return 'admin.html';
   const next = new URLSearchParams(location.search).get('next');
   if (next && /^(dashboard|my-posts|blog-settings|editor|post|admin)\.html(\?[^#]*)?$/.test(next)) {
     return next;
@@ -131,6 +165,8 @@ if (document.body.dataset.page === 'auth') {
     const reg = location.hash === '#register';
     $('#login-form').hidden = reg;
     $('#register-form').hidden = !reg;
+    $('#login-tab').classList.toggle('is-active', !reg);
+    $('#register-tab').classList.toggle('is-active', reg);
     $('#login-tab').classList.toggle('active', !reg);
     $('#register-tab').classList.toggle('active', reg);
     $('#login-tab').setAttribute('aria-current', reg ? 'false' : 'page');

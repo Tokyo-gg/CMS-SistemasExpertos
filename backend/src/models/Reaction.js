@@ -19,7 +19,6 @@ const reactionSchema = new mongoose.Schema(
   { timestamps: { createdAt: true, updatedAt: false } },
 );
 
-// La base de datos rechaza duplicados, aunque lleguen dos peticiones a la vez
 reactionSchema.index({ postId: 1, userId: 1, type: 1 }, { unique: true });
 
 export const Reaction = mongoose.model("Reaction", reactionSchema);

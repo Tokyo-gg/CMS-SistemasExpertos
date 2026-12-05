@@ -24,7 +24,7 @@ export const updateBlog = asyncHandler(async (req, res) => {
   const blog = await blogService.updateBlog(req.params.id, req.user._id, req.body ?? {});
   res.status(200).json({
     success: true,
-    data: { blog },
+    data: blog,
     message: 'Blog actualizado correctamente',
   });
 });

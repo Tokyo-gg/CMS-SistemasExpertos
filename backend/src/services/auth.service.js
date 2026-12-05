@@ -30,10 +30,6 @@ export async function register({ name, username, email, password }) {
   return { user, token };
 }
 
-
- // LOGIN
-
-
 export async function login({ email, password } = {}) {
   if (
     typeof email !== "string" ||
@@ -49,7 +45,6 @@ export async function login({ email, password } = {}) {
     "+passwordHash",
   );
 
-  // Mismo mensaje si falla el correo o la contraseña
   const invalid = new AppError("Credenciales inválidas", 401);
 
   if (!user) throw invalid;
@@ -65,7 +60,6 @@ export async function login({ email, password } = {}) {
   return { user, token };
 }
 
-// actualiza el perfil del usuario, solo permite actualizar ciertos campos
 const ALLOWED_PROFILE_FIELDS = ['name', 'bio', 'avatarUrl'];
 
 export async function updateProfile(userId, data = {}) {

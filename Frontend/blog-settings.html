@@ -3,10 +3,13 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="api-base" content="http://localhost:3000/api">
-  <meta name="theme-color" content="#0D9488">
-  <meta name="description" content="Punto: una plataforma para crear tu blog, compartir ideas y descubrir nuevas perspectivas.">
+  <meta name="api-base" content="/api">
+  <meta name="theme-color" content="#F2EFEA">
+  <meta name="description" content="Configura tu blog y actualiza tu perfil público en Punto.">
   <title>Mi blog · Punto</title>
+  <script src="js/theme.js"></script>
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+  <link href="https://cdn.jsdelivr.net/npm/@fontsource-variable/archivo@5/wdth.css" rel="stylesheet">
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css" rel="stylesheet">
   <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.13.1/font/bootstrap-icons.min.css" rel="stylesheet">
   <link href="css/styles.css" rel="stylesheet">
@@ -18,21 +21,28 @@
   <a href="#main-content" class="skip-link">Saltar al contenido</a>
 
   <header class="site-header">
-    <nav class="navbar navbar-expand-xl container" aria-label="Navegación principal">
-      <a class="navbar-brand brand" href="index.html">punto<span aria-hidden="true">.</span><span class="visually-hidden"> Inicio</span></a>
+    <nav class="navbar navbar-expand-lg container" aria-label="Navegación principal">
+      <a class="navbar-brand brand" href="index.html">punto<span class="brand-dot" aria-hidden="true">.</span><span class="visually-hidden"> Inicio</span></a>
       <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#main-nav" aria-controls="main-nav" aria-expanded="false" aria-label="Abrir navegación">
         <span class="navbar-toggler-icon"></span>
       </button>
       <div id="main-nav" class="collapse navbar-collapse">
-        <a class="nav-link mx-xl-4" href="index.html">Explorar</a>
-        <div id="nav-private" class="private-nav" hidden>
-          <a class="nav-link" href="dashboard.html">Mi escritorio</a>
-          <a class="nav-link" href="my-posts.html">Publicaciones</a>
-          <a class="nav-link" href="blog-settings.html" aria-current="page">Mi blog</a>
-          <a id="admin-link" class="nav-link" href="admin.html" hidden>Administración</a>
+        <div class="site-nav-links ms-lg-4">
+          <a class="nav-link" href="index.html">Explorar</a>
+          <div id="nav-private" class="private-nav" hidden>
+            <a class="nav-link" href="dashboard.html">Escritorio</a>
+            <a class="nav-link" href="my-posts.html">Publicaciones</a>
+            <a class="nav-link" href="blog-settings.html" aria-current="page">Mi blog</a>
+            <a id="admin-link" class="nav-link" href="admin.html" hidden>Administración</a>
+          </div>
         </div>
-        <div id="nav-account" class="account-nav ms-xl-auto">
-          <span class="small text-secondary">Comprobando sesión…</span>
+        <div class="nav-tools ms-lg-auto">
+          <button type="button" id="theme-toggle" class="theme-btn" aria-label="Cambiar a modo oscuro" aria-pressed="false" title="Cambiar a modo oscuro">
+            <i class="bi bi-moon-fill" aria-hidden="true"></i>
+          </button>
+          <div id="nav-account" class="account-nav">
+            <span class="footer-note">Comprobando sesión…</span>
+          </div>
         </div>
       </div>
     </nav>
@@ -40,91 +50,122 @@
 
   <main id="main-content" class="container main-content" tabindex="-1">
     <noscript>
-      <div class="alert alert-warning">Activa JavaScript para cargar las publicaciones y utilizar tu cuenta.</div>
+      <div class="alert alert-warning mb-4">Activa JavaScript para cargar las publicaciones y utilizar tu cuenta.</div>
     </noscript>
 
     <div id="page-status" class="page-status" aria-live="polite"></div>
 
-    <section class="page-heading">
-      <div>
-        <span class="eyebrow">IDENTIDAD</span>
-        <h1>Tu blog, a tu manera.</h1>
-        <p class="text-secondary mb-0">Personaliza cómo te encuentran y te conocen tus lectores.</p>
-      </div>
-      <a id="view-blog" class="btn btn-outline-primary" href="blog.html" hidden>
-        Ver mi blog <i class="bi bi-arrow-up-right ms-2" aria-hidden="true"></i>
-      </a>
-    </section>
-
     <div id="protected" hidden>
-      <div class="row g-4">
-        <section class="col-lg-7" aria-labelledby="blog-settings-title">
-          <form id="blog-form" class="panel">
-            <h2 id="blog-settings-title">Identidad del blog</h2>
-            <p class="text-secondary">Un nombre y una idea que te representen.</p>
-            <div id="blog-load" aria-live="polite"></div>
+      <section class="portada" aria-labelledby="settings-title">
+        <div class="row align-items-end gy-3">
+          <div class="col-12 col-md-8">
+            <h1 id="settings-title" class="portada__titulo portada__titulo--sm">Mi blog.</h1>
+            <p class="portada__texto mt-2">Configura los datos de tu publicación y tu perfil público de autor.</p>
+          </div>
+          <div class="col-12 col-md-4 d-flex justify-content-md-end">
+            <a id="view-blog" class="filtro" href="blog.html" hidden>Ver blog público →</a>
+          </div>
+        </div>
+      </section>
 
-            <fieldset>
-              <legend class="visually-hidden">Datos del blog</legend>
-              <div class="mb-3">
-                <label class="form-label" for="name">Nombre del blog</label>
-                <input class="form-control" id="name" name="name" type="text" required minlength="3" maxlength="100">
-              </div>
-              <div class="mb-3">
-                <label class="form-label" for="slug">Dirección del blog</label>
-                <input class="form-control" id="slug" name="slug" type="text" required pattern="[a-z0-9]+(?:-[a-z0-9]+)*" maxlength="100" placeholder="mi-blog" aria-describedby="slug-help">
-              </div>
-              <p class="form-text" id="slug-help">Letras minúsculas, números y guiones. Ejemplo: mi-blog.</p>
-              <div class="mb-3">
-                <label class="form-label" for="description">Descripción</label>
-                <textarea class="form-control" id="description" name="description" rows="4" maxlength="500"></textarea>
-              </div>
-              <div class="mb-3">
-                <label class="form-label" for="logoUrl">URL del logotipo</label>
-                <input class="form-control" id="logoUrl" name="logoUrl" type="url" maxlength="2048" placeholder="https://…">
-              </div>
-              <div class="mb-3">
-                <label class="form-label" for="coverUrl">URL de portada</label>
-                <input class="form-control" id="coverUrl" name="coverUrl" type="url" maxlength="2048" placeholder="https://…">
-              </div>
-              <button class="btn btn-primary">Guardar blog</button>
-            </fieldset>
+      <div class="row g-4 g-lg-5 align-items-start">
+        <div class="col-12 col-lg-8 d-flex flex-column gap-4">
+          <section aria-labelledby="blog-settings-title">
+            <form id="blog-form" class="settings-panel">
+              <h2 id="blog-settings-title">Datos del blog</h2>
+              <div id="blog-load" class="mb-3" aria-live="polite"></div>
 
-            <div data-form-status class="mt-3" aria-live="polite"></div>
-          </form>
-        </section>
+              <fieldset>
+                <legend class="visually-hidden">Datos del blog</legend>
+                <div class="mb-3">
+                  <label class="form-label" for="name">Nombre del blog</label>
+                  <input class="form-control" id="name" name="name" type="text" required minlength="3" maxlength="100" placeholder="Cuaderno de lectura">
+                </div>
+                <div class="mb-3">
+                  <label class="form-label" for="slug">Dirección amigable</label>
+                  <div class="input-group">
+                    <span class="input-group-text">punto / blog /</span>
+                    <input class="form-control" id="slug" name="slug" type="text" required pattern="[a-z0-9]+(?:-[a-z0-9]+)*" maxlength="100" placeholder="cuaderno-de-lectura" aria-describedby="slug-help">
+                  </div>
+                  <p class="ayuda" id="slug-help">Solo minúsculas, números y guiones.</p>
+                </div>
+                <div class="mb-3">
+                  <label class="form-label" for="description">Descripción</label>
+                  <textarea class="form-control" id="description" name="description" rows="3" maxlength="500" placeholder="De qué trata este blog."></textarea>
+                </div>
+                <div class="row g-3 mb-4">
+                  <div class="col-sm-6">
+                    <label class="form-label" for="logoUrl">URL del logotipo</label>
+                    <input class="form-control" id="logoUrl" name="logoUrl" type="url" maxlength="2048" placeholder="https://…">
+                  </div>
+                  <div class="col-sm-6">
+                    <label class="form-label" for="coverUrl">URL de portada</label>
+                    <input class="form-control" id="coverUrl" name="coverUrl" type="url" maxlength="2048" placeholder="https://…">
+                  </div>
+                </div>
+                <button type="submit" class="btn-guardar">Guardar blog</button>
+              </fieldset>
 
-        <section class="col-lg-5" aria-labelledby="profile-title">
-          <form id="profile-form" class="panel">
-            <h2 id="profile-title">Tu perfil público</h2>
-            <p class="text-secondary">La persona detrás de las palabras.</p>
-            <div class="mb-3">
-              <label for="profile-name" class="form-label">Nombre público</label>
-              <input id="profile-name" name="name" class="form-control" required minlength="2" maxlength="100">
+              <div data-form-status class="mt-3" aria-live="polite"></div>
+            </form>
+          </section>
+
+          <section aria-labelledby="profile-title">
+            <form id="profile-form" class="settings-panel">
+              <h2 id="profile-title">Perfil público</h2>
+              <div class="mb-3">
+                <label for="profile-name" class="form-label">Nombre público</label>
+                <input id="profile-name" name="name" class="form-control" required minlength="2" maxlength="100">
+              </div>
+              <div class="mb-3">
+                <label class="form-label" for="bio">Biografía</label>
+                <textarea class="form-control" id="bio" name="bio" rows="3" maxlength="600" placeholder="Breve presentación como autor."></textarea>
+              </div>
+              <div class="mb-4">
+                <label class="form-label" for="avatarUrl">URL de tu fotografía</label>
+                <input class="form-control" id="avatarUrl" name="avatarUrl" type="url" maxlength="2048" placeholder="https://…">
+              </div>
+              <button type="submit" class="filtro">Guardar perfil</button>
+              <div data-form-status class="mt-3" aria-live="polite"></div>
+            </form>
+          </section>
+        </div>
+
+        <aside class="col-12 col-lg-4 sticky-box" aria-labelledby="preview-title">
+          <h2 id="preview-title" class="editor-aside__titulo mb-3">Vista previa</h2>
+          <div class="preview-card">
+            <img id="preview-cover" class="preview-card__cover" alt="" hidden>
+            <div class="preview-card__body">
+              <div class="preview-card__head">
+                <img id="preview-logo" class="preview-card__logo" alt="Logotipo del blog" hidden>
+                <div>
+                  <h3 id="preview-blog-name" class="preview-card__title">Nombre de tu blog</h3>
+                  <div id="preview-blog-slug" class="preview-card__url">punto / blog / tu-blog</div>
+                </div>
+              </div>
+              <p id="preview-blog-desc" class="ayuda mb-0">La descripción aparecerá aquí.</p>
+
+              <div class="preview-card__author">
+                <img id="preview-avatar" class="preview-card__avatar" alt="Fotografía del autor" hidden>
+                <div>
+                  <strong id="preview-author-name" class="d-block">Tu nombre</strong>
+                  <p id="preview-author-bio" class="ayuda mb-0">Tu biografía pública.</p>
+                </div>
+              </div>
             </div>
-            <div class="mb-3">
-              <label class="form-label" for="bio">Biografía</label>
-              <textarea class="form-control" id="bio" name="bio" rows="5" maxlength="600"></textarea>
-            </div>
-            <div class="mb-3">
-              <label class="form-label" for="avatarUrl">URL de tu fotografía</label>
-              <input class="form-control" id="avatarUrl" name="avatarUrl" type="url" maxlength="2048" placeholder="https://…">
-            </div>
-            <button class="btn btn-outline-primary">Guardar perfil</button>
-            <div data-form-status class="mt-3" aria-live="polite"></div>
-          </form>
-        </section>
+          </div>
+        </aside>
       </div>
     </div>
   </main>
 
   <footer class="site-footer">
     <div class="container d-flex flex-wrap align-items-center justify-content-between gap-3">
-      <a class="brand" href="index.html">punto<span aria-hidden="true">.</span></a>
-      <span class="small text-secondary">Un espacio para ideas que merecen ser compartidas.</span>
-      <a href="index.html" class="small text-link">Explorar lecturas</a>
+      <a class="brand" href="index.html">punto<span class="brand-dot" aria-hidden="true">.</span></a>
+      <span class="footer-note">Blogs multiusuario</span>
+      <a href="index.html" class="enlace">Explorar</a>
     </div>
-    <p id="session-info" class="container small text-secondary mt-2 mb-0" role="status"></p>
+    <p id="session-info" class="container footer-note mt-2 mb-0" role="status"></p>
   </footer>
 
   <div class="modal fade" id="confirm-modal" tabindex="-1" aria-labelledby="confirm-title" aria-describedby="confirm-message" aria-hidden="true">
@@ -138,7 +179,7 @@
           <p id="confirm-message" class="mb-0"></p>
         </div>
         <div class="modal-footer">
-          <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancelar</button>
+          <button type="button" class="filtro filtro--sm" data-bs-dismiss="modal">Cancelar</button>
           <button type="button" id="confirm-ok" class="btn btn-danger">Confirmar</button>
         </div>
       </div>

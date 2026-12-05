@@ -11,7 +11,7 @@ export const register = asyncHandler(async (req, res) => {
 });
 
 export const login = asyncHandler(async (req, res) => {
-  const { user, token } = await authService.login(req.body ?? {}); // Se pasa un objeto vacío si req.body es undefined
+  const { user, token } = await authService.login(req.body ?? {});
   res.status(200).json({
     success: true,
     data: { user, token },
@@ -27,7 +27,7 @@ export const me = asyncHandler(async (req, res) => {
 });
 
 export const updateMe = asyncHandler(async (req, res) => {
-  const user = await authService.updateProfile(req.user._id, req.body ?? {});// se usa req.user porque no se puede usar req.body directamente ya que no contiene el id del usuario, se pasa un objeto vacío si req.body es undefined
+  const user = await authService.updateProfile(req.user._id, req.body ?? {});
   res.status(200).json({
     success: true,
     data: user,

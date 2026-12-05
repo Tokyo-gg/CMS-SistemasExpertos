@@ -39,6 +39,11 @@ export const getPublicPost = asyncHandler(async (req, res) => {
   res.status(200).json({ success: true, data: { post } });
 });
 
+export const getMyStats = asyncHandler(async (req, res) => {
+  const data = await postService.getMyStats(req.user._id);
+  res.status(200).json({ success: true, data });
+});
+
 export const getMyPost = asyncHandler(async (req, res) => {
   const post = await postService.getMyPost(req.params.id, req.user._id);
   res.status(200).json({ success: true, data: { post } });

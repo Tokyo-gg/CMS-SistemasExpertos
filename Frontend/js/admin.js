@@ -12,7 +12,8 @@ import {
   submit,
   pager,
   confirmAction,
-  query
+  query,
+  statusBadge
 } from './apiClient.js';
 import { requireUser } from './auth.js';
 
@@ -30,6 +31,33 @@ import { requireUser } from './auth.js';
     posts: 'Publicaciones',
     comments: 'Comentarios'
   };
+
+  const moderation = {
+    users: ['inactive', 'active', 'Desactivar', 'Activar'],
+    blogs: ['inactive', 'active', 'Desactivar', 'Activar'],
+    categories: ['inactive', 'active', 'Desactivar', 'Activar'],
+    posts: ['archived', 'draft', 'Ocultar', 'Restaurar borrador'],
+    comments: ['hidden', 'visible', 'Ocultar', 'Mostrar']
+  };
+
+  function actions(kind, x) {
+    if (kind === 'users' && x.role === 'admin') {
+      return '<span class="footer-note">Administrador</span>';
+    }
+    const [off, , offLabel, onLabel] = moderation[kind];
+    const removed = x.status === off;
+    const button = (action, label, cls) =>
+      '<button type="button" class="' + cls + '" data-id="' + e(idOf(x)) + '" data-action="' + action + '">' + label + '</button>';
+
+    return (
+      '<div class="table-actions">' +
+      button(removed ? 'enable' : 'disable', removed ? onLabel : offLabel, removed ? 'filtro filtro--sm' : 'btn btn-outline-danger') +
+      (kind === 'categories' ? button('edit', 'Editar', 'filtro filtro--sm') : '') +
+      '</div>'
+    );
+  }
+
+  const detail = x => x.email || x.slug || x.authorId?.name || '';
 
   async function load(p = 1) {
     page = p;
@@ -49,37 +77,32 @@ import { requireUser } from './auth.js';
       }));
       if (rev !== revision) return;
 
-      const list = items(d);
+      const list = payload(d).categories ?? items(d);
       if (!list.length) {
-        empty($('#admin-results'), 'No hay registros que coincidan.');
+        empty($('#admin-results'), 'No hay registros que coincidan con tu búsqueda.');
       } else {
         $('#admin-results').innerHTML =
-          '<div class="table-responsive"><table class="table align-middle"><caption class="visually-hidden">' +
-          labels[resource] +
-          '</caption><thead><tr><th>Registro</th><th>Estado</th><th>Acciones</th></tr></thead><tbody>' +
+          '<div class="editorial-table-wrap"><div class="table-responsive"><table class="table">' +
+          '<caption class="visually-hidden">' + labels[resource] + '</caption>' +
+          '<thead><tr><th>Registro</th><th>Estado</th><th>Acciones</th></tr></thead>' +
+          '<tbody>' +
           list.map(x =>
-            '<tr><td><strong>' +
-            e(x.name || x.title || x.body || x.username) +
-            '</strong><div class="small text-secondary">' +
-            e(x.email || x.slug || '') +
-            '</div></td><td>' +
-            e(x.status || 'activo') +
-            '</td><td><button class="btn btn-sm btn-outline-danger" data-id="' +
-            e(idOf(x)) +
-            '" data-action="disable">' +
-            (resource === 'categories' ? 'Eliminar' : resource === 'posts' || resource === 'comments' ? 'Ocultar' : 'Desactivar') +
-            '</button>' +
-            (resource === 'categories' ? ' <button class="btn btn-sm btn-outline-primary" data-id="' + e(idOf(x)) + '" data-action="edit">Editar</button>' : '') +
-            '</td></tr>'
+            '<tr>' +
+            '<td><strong>' + e(x.name || x.title || x.body || x.username) + '</strong>' +
+            (detail(x) ? '<div class="table-subline">' + e(detail(x)) + '</div>' : '') +
+            '</td>' +
+            '<td>' + statusBadge(x.status) + '</td>' +
+            '<td>' + actions(kind, x) + '</td>' +
+            '</tr>'
           ).join('') +
-          '</tbody></table></div>';
+          '</tbody></table></div></div>';
       }
 
       $('#admin-results').onclick = async ev => {
         const b = ev.target.closest('[data-id]');
         if (!b) return;
 
-        const x = list.find(x => String(idOf(x)) === b.dataset.id);
+        const x = list.find(item => String(idOf(item)) === b.dataset.id);
         if (b.dataset.action === 'edit') {
           for (const key of ['name', 'slug', 'description']) {
             $('#category-form').elements[key].value = x[key] || '';
@@ -89,14 +112,15 @@ import { requireUser } from './auth.js';
           return;
         }
 
-        if (!await confirmAction('Confirmar acción', 'Se retirará este registro de las vistas públicas.')) return;
+        const enable = b.dataset.action === 'enable';
+        if (!await confirmAction('Confirmar acción', enable ? 'Se restaurará este registro.' : 'Se retirará este registro de las vistas públicas.')) return;
 
         b.disabled = true;
         try {
-          const status = kind === 'posts' ? 'archivado' : kind === 'comments' ? 'oculto' : 'inactivo';
+          const status = moderation[kind][enable ? 1 : 0];
           await api('/admin/' + kind + '/' + encodeURIComponent(b.dataset.id) + (kind === 'categories' ? '' : '/status'), {
-            method: kind === 'categories' ? 'DELETE' : 'PATCH',
-            body: kind === 'categories' ? undefined : { status }
+            method: kind === 'categories' ? 'PUT' : 'PATCH',
+            body: { status }
           });
           notice($('#page-status'), 'Registro actualizado.', 'success');
           await load(page);
@@ -118,15 +142,15 @@ import { requireUser } from './auth.js';
 
     resource = b.dataset.resource;
     $('#admin-tabs').querySelectorAll('button').forEach(x => {
-      x.classList.toggle('active', x === b);
+      x.classList.toggle('is-active', x === b);
       x.setAttribute('aria-pressed', String(x === b));
     });
-    load();
+    load(1);
   };
 
   $('#admin-filter').onsubmit = ev => {
     ev.preventDefault();
-    load();
+    load(1);
   };
 
   $('#category-form').onsubmit = ev => {
@@ -139,27 +163,32 @@ import { requireUser } from './auth.js';
       });
       f.reset();
       delete f.dataset.id;
-      await load();
+      await load(1);
     });
   };
 
-  $('#category-form').onreset = () => delete $('#category-form').dataset.id;
+  $('#category-form').onreset = () => {
+    delete $('#category-form').dataset.id;
+  };
 
   async function stats() {
+    loading($('#admin-metrics'));
     try {
       const d = payload(await api('/admin/stats'));
-      $('#admin-metrics').innerHTML = ['users', 'blogs', 'posts'].map(k =>
-        '<div class="col-md-4"><div class="metric card"><span>' +
-        labels[k] +
-        '</span><strong>' +
-        e(d[k] ?? '—') +
-        '</strong></div></div>'
-      ).join('');
+      $('#admin-metrics').innerHTML =
+        '<div class="kpi-strip kpi-strip-3">' +
+        ['users', 'blogs', 'posts'].map(k =>
+          '<div class="kpi-cell">' +
+          '<span class="kpi-label">' + labels[k] + '</span>' +
+          '<strong class="kpi-value">' + e(d[k] ?? 0) + '</strong>' +
+          '</div>'
+        ).join('') +
+        '</div>';
     } catch (err) {
       failure($('#admin-metrics'), err, stats);
     }
   }
 
   stats();
-  load();
+  load(1);
 })();

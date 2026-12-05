@@ -1,4 +1,4 @@
-import { Comment, COMMENT_STATUS } from '../models/comment.js';
+import { Comment, COMMENT_STATUS } from '../models/Comment.js';
 import { Post } from '../models/Post.js';
 import { User, USER_STATUS, USER_ROLES } from '../models/User.js';
 import { findPublicPostById } from './post.service.js';
@@ -8,7 +8,7 @@ const AUTHOR_FIELDS = 'name username avatarUrl';
 
 export async function createComment(postId, userId, data = {}) {
   if (typeof data.body !== 'string') throw new AppError('El comentario es obligatorio', 400);
-  await findPublicPostById(postId); // solo se comenta en posts públicos
+  await findPublicPostById(postId);
   const comment = await Comment.create({ postId, authorId: userId, body: data.body });
   return comment.populate('authorId', AUTHOR_FIELDS);
 }
@@ -42,7 +42,7 @@ export async function hideComment(commentId, user) {
   if (!allowed) throw new AppError('No tienes permiso para moderar este comentario', 403);
 
   if (comment.status !== COMMENT_STATUS.HIDDEN) {
-    comment.status = COMMENT_STATUS.HIDDEN; // se conserva, solo deja de mostrarse
+    comment.status = COMMENT_STATUS.HIDDEN;
     await comment.save();
   }
   return comment;
