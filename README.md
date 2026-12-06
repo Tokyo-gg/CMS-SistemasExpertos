@@ -91,3 +91,12 @@ Express sirve tanto la API en `/api` como los archivos de `Frontend/`:
 - **Publicaciones:** `GET /api/posts`, `GET /api/posts/:slug`, `GET /api/me/stats`, `GET /api/me/posts`, `GET /api/me/posts/:id`, `POST /api/posts`, `PUT /api/posts/:id`, `PATCH /api/posts/:id/publish`, `DELETE /api/posts/:id`
 - **Comentarios y reacciones:** `GET /api/posts/:id/comments`, `POST /api/posts/:id/comments`, `DELETE /api/comments/:id`, `GET /api/posts/:id/reactions`, `POST /api/posts/:id/reactions`, `PUT /api/posts/:id/reactions`, `DELETE /api/posts/:id/reactions/:type`
 - **Administración:** `GET /api/admin/stats`, `GET /api/admin/users`, `PATCH /api/admin/users/:id/status`, `GET /api/admin/blogs`, `PATCH /api/admin/blogs/:id/status`, `GET /api/admin/posts`, `PATCH /api/admin/posts/:id/status`, `GET /api/admin/comments`, `PATCH /api/admin/comments/:id/status`, `GET /api/admin/categories`, `POST /api/admin/categories`, `PUT /api/admin/categories/:id`
+
+## Documentación
+
+- [Análisis del sistema](docs/ANALISIS.md)
+- [Arquitectura y modelo de datos](docs/ARQUITECTURA.md)
+- [Diseño visual y mapa de navegación](docs/DISENO.md)
+- [Documentación de la API REST](docs/API.md)
+- [Matriz de pruebas](docs/PRUEBAS.md)
+- [Manual de usuario y guion de demostración](docs/MANUAL.md)

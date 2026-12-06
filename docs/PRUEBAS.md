@@ -1,0 +1,19 @@
+# Matriz de pruebas
+
+Todas las pruebas obligatorias y la comprobación de persistencia tras reinicio se ejecutaron contra MongoDB real y la API Express del proyecto.
+
+| # | Caso de prueba | Precondiciones | Pasos / Datos usados | Resultado esperado | Resultado obtenido | Estado |
+|---|---|---|---|---|---|---|
+| 1 | Registro con correo duplicado | Existe `autor1@audit.local` registrado. | Enviar `POST /api/auth/register` con el mismo correo y otro username. | Backend rechaza el registro sin crear duplicado ni exponer `passwordHash`. | Respuesta HTTP `409 Conflict` con mensaje de correo existente; sin `passwordHash`. | Aprobada |
+| 2 | Login incorrecto | Existe usuario registrado. | Enviar `POST /api/auth/login` con contraseña errónea. | Acceso denegado. | Respuesta HTTP `401 Unauthorized`. | Aprobada |
+| 3 | Autor edita publicación ajena | Existen Autor 1 (dueño del post) y Autor 2 autenticados. | Autor 2 envía `PUT /api/posts/:id` sobre un post de Autor 1. | `403` y el documento no cambia. | Respuesta HTTP `403 Forbidden`; al consultar el post conserva su título original. | Aprobada |
+| 4 | Visitante consulta borrador | Existe un artículo en estado `draft`. | Visitante sin sesión consulta `GET /api/posts/:slug` y `GET /api/posts`. | No se revela contenido. | `GET /api/posts/:slug` devuelve `404` y el borrador no figura en `GET /api/posts`. | Aprobada |
+| 5 | Guardar borrador | Autor autenticado con blog creado. | Enviar `POST /api/posts` con título, contenido, categoría y etiquetas `["NodeJS","nodejs"]`. | Persiste en MongoDB y aparece en escritorio. | HTTP `201`, estado `draft`, etiquetas normalizadas a `["nodejs"]` y visible en `GET /api/me/posts`. | Aprobada |
+| 6 | Publicar artículo válido | Borrador propio con >= 50 caracteres. | Enviar `PATCH /api/posts/:id/publish` con `{ published: true }`, luego editar título. | Aparece en blog y listado público; `publishedAt` se conserva al editar. | HTTP `200`, `status: "published"`, `publishedAt` registrado y preservado tras `PUT`. | Aprobada |
+| 7 | Publicar sin título/contenido mínimo | Borrador con menos de 50 caracteres. | Enviar `PATCH /api/posts/:id/publish` con `{ published: true }`. | Backend rechaza la operación. | HTTP `400 Bad Request` indicando el mínimo de 50 caracteres. | Aprobada |
+| 8 | Comentar sin login | Existe artículo publicado. | Enviar `POST /api/posts/:id/comments` sin cabecera `Authorization`. | API rechaza la operación. | HTTP `401 Unauthorized`. | Aprobada |
+| 9 | Reaccionar dos veces | Usuario autenticado y post publicado. | Enviar `PUT /api/posts/:id/reactions` con `{ type: "like" }` dos veces seguidas. | No se crea reacción duplicada. | Ambas respuestas devuelven `counts.like: 1`. | Aprobada |
+| 10 | Buscar por categoría | Existen posts publicados en distintas categorías. | Consultar `GET /api/posts?category=diseno`. | Solo aparecen artículos públicos de Diseño. | HTTP `200` devolviendo únicamente el artículo publicado de categoría `diseno`. | Aprobada |
+| 11 | Administrador modera artículo | Admin autenticado y artículo publicado. | Enviar `PATCH /api/admin/posts/:id/status` con `{ status: "archived" }`. | Deja de aparecer públicamente. | HTTP `200`; `GET /api/posts/:slug` pasa a devolver `404`. | Aprobada |
+| 12 | API no disponible | Frontend abierto; servidor Express detenido. | Recargar o filtrar en `index.html`. | Interfaz informa el error y ofrece botón para reintentar. | Se muestra alerta de error de conexión con botón `Reintentar` funcional (`apiClient.js`). | Aprobada |
+| 13 | Persistencia tras reinicio | Datos guardados en MongoDB. | Detener proceso `node server.js`, volver a iniciarlo y consultar el artículo publicado. | Los datos siguen disponibles tras reiniciar. | `GET /api/posts/:slug` devuelve `200` con el artículo editado intacto. | Aprobada |
