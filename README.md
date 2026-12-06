@@ -2,6 +2,8 @@
 
 Aplicación web de blogs multiusuario hecha con HTML, CSS, Bootstrap 5, JavaScript, Node.js, Express y MongoDB.
 
+Demo en línea: https://cms-sistemasexpertos.onrender.com
+
 ## Estructura
 
 - `Frontend/`: las 9 vistas HTML (`index`, `auth`, `dashboard`, `my-posts`, `editor`, `blog-settings`, `blog`, `post`, `admin`), estilos en `css/styles.css` y módulos JavaScript en `js/`.
