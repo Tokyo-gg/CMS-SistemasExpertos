@@ -124,12 +124,21 @@ if (page === 'index') {
     }
   }
 
+  let typing;
+
+  form.elements.q.addEventListener('input', () => {
+    clearTimeout(typing);
+    typing = setTimeout(() => load(1), 300);
+  });
+
   form.onsubmit = ev => {
     ev.preventDefault();
+    clearTimeout(typing);
     load(1);
   };
 
   form.onreset = () => {
+    clearTimeout(typing);
     history.replaceState(null, '', 'index.html');
     setTimeout(() => load(1), 0);
   };

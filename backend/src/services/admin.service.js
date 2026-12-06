@@ -151,6 +151,14 @@ export const listComments = (query = {}) =>
 export const setCommentStatus = (admin, id, status) =>
   setStatus(admin, Comment, COMMENT_STATUS, id, status, "Comentario no encontrado");
 
+async function assertFreeCategoryName(name, ownId) {
+  const wanted = toSlug(name);
+  const others = await Category.find({ _id: { $ne: ownId } }).select("name");
+  if (others.some((c) => toSlug(c.name) === wanted)) {
+    throw new AppError("Ya existe una categoría con ese nombre", 409);
+  }
+}
+
 export async function createCategory(admin, data = {}) {
   if (typeof data.name !== "string" || !data.name.trim()) {
     throw new AppError("El nombre de la categoría es obligatorio", 400);
@@ -160,6 +168,7 @@ export async function createCategory(admin, data = {}) {
   }
   const slug = toSlug(data.name);
   if (!slug) throw new AppError("Nombre inválido", 400);
+  await assertFreeCategoryName(data.name);
 
   const category = await Category.create({
     name: data.name,
@@ -173,6 +182,14 @@ export async function createCategory(admin, data = {}) {
 export async function updateCategory(admin, categoryId, data = {}) {
   const category = await Category.findById(categoryId);
   if (!category) throw new AppError("Categoría no encontrada", 404);
+
+  if (typeof data.name === "string") {
+    const wanted = toSlug(data.name);
+    if (!wanted) throw new AppError("Nombre inválido", 400);
+    if (wanted !== toSlug(category.name)) {
+      await assertFreeCategoryName(data.name, category._id);
+    }
+  }
 
   for (const f of ["name", "description", "status"]) {
     if (data[f] !== undefined) {

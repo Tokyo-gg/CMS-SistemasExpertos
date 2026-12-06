@@ -15,7 +15,16 @@ export const addReaction = asyncHandler(async (req, res) => {
   res.status(200).json({ success: true, data });
 });
 
-export const removeReaction = asyncHandler(async (req, res) => {
+export const toggleReaction = asyncHandler(async (req, res) => {
+  const data = await reactionService.toggleReaction(
+    req.params.id,
+    req.user._id,
+    req.body?.type,
+  );
+  res.status(200).json({ success: true, data });
+});
+
+export const removeReaction =asyncHandler(async (req, res) => {
   const data = await reactionService.removeReaction(
     req.params.id,
     req.user._id,

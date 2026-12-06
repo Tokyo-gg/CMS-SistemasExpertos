@@ -191,7 +191,7 @@ export async function listPublicPosts(query = {}) {
   }
 
   if (tag) filter.tags = toSlug(tag);
-  if (q) filter.$text = { $search: q };
+  Object.assign(filter, textFilter(q, ["title", "excerpt"]));
 
   const [items, total] = await Promise.all([
     Post.find(filter)

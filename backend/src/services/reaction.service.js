@@ -40,6 +40,15 @@ export async function addReaction(postId, userId, type) {
   return summary(postId, userId);
 }
 
+export async function toggleReaction(postId, userId, type = "like") {
+  checkType(type);
+  await findPublicPostById(postId);
+  const { deletedCount } = await Reaction.deleteOne({ postId, userId, type });
+  return deletedCount
+    ? summary(postId, userId)
+    : addReaction(postId, userId, type);
+}
+
 export async function removeReaction(postId, userId, type) {
   checkType(type);
   await Reaction.deleteOne({ postId, userId, type });
