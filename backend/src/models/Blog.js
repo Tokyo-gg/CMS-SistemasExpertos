@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import { httpUrl } from '../utils/url.js';
 
 export const BLOG_STATUS = { ACTIVE: 'active', INACTIVE: 'inactive' };
 
@@ -19,8 +20,8 @@ const blogSchema = new mongoose.Schema(
     },
     description: { type: String, trim: true, maxlength: 500, default: '' },
     slug: { type: String, required: true, unique: true, lowercase: true, trim: true },
-    logoUrl: { type: String, trim: true, maxlength: 2048, default: '' },
-    coverUrl: { type: String, trim: true, maxlength: 2048, default: '' },
+    logoUrl: { type: String, trim: true, maxlength: 2048, default: '', validate: httpUrl },
+    coverUrl: { type: String, trim: true, maxlength: 2048, default: '', validate: httpUrl },
     status: {
       type: String,
       enum: Object.values(BLOG_STATUS),

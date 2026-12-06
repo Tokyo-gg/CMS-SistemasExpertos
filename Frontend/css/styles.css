@@ -87,8 +87,7 @@ a,
 p,
 h1,
 h2,
-h3,
-td {
+h3 {
   overflow-wrap: anywhere;
 }
 
@@ -1242,6 +1241,46 @@ textarea {
   flex-wrap: wrap;
   align-items: center;
   gap: 0.5rem;
+}
+
+.table tbody td {
+  overflow-wrap: break-word;
+}
+
+@media (max-width: 575.98px) {
+  .editorial-table-wrap .table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+
+  .editorial-table-wrap .table,
+  .editorial-table-wrap .table tbody,
+  .editorial-table-wrap .table tr,
+  .editorial-table-wrap .table tbody td {
+    display: block;
+  }
+
+  .editorial-table-wrap .table tbody tr {
+    padding: 0.9rem 1rem;
+    border-bottom: 1px solid var(--borde-suave);
+  }
+
+  .editorial-table-wrap .table tbody tr:last-child {
+    border-bottom: 0;
+  }
+
+  .editorial-table-wrap .table tbody td {
+    padding: 0.2rem 0;
+    border-bottom: 0;
+  }
+
+  .editorial-table-wrap .table tbody td:last-child {
+    padding-top: 0.6rem;
+  }
 }
 
 .status-tag {
