@@ -389,39 +389,6 @@ textarea {
   font-size: 1rem;
 }
 
-.portada__stats {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 0 1.25rem;
-  width: 100%;
-  font-size: 0.9rem;
-  color: var(--apagado);
-}
-
-.portada__stats:empty {
-  display: none;
-}
-
-.portada__stat {
-  display: flex;
-  flex-direction: column;
-  gap: 0.3rem;
-  padding-top: 0.7rem;
-  border-top: 2px solid var(--tinta);
-}
-
-.portada__stat strong {
-  color: var(--tinta);
-  font-weight: 900;
-  font-stretch: 62%;
-  font-size: clamp(2.3rem, 4.4vw, 3.4rem);
-  line-height: 0.9;
-}
-
-.portada__stat-sep {
-  display: none;
-}
-
 .bloque {
   margin-top: 2rem;
   padding-top: 2rem;

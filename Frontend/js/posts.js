@@ -194,12 +194,10 @@ if (page === 'index') {
   const results = $('#results');
   const featured = $('#featured');
   const chipsHost = $('#category-chips');
-  const statsHost = $('#community-stats');
   const blogsHost = $('#blogs-grid');
   const feedTabs = $('#feed-tabs');
   let activeFeed = 'all';
   const params = new URLSearchParams(location.search);
-  const communityCounts = { posts: null, blogs: null, categories: null };
 
   for (const field of ['q', 'author', 'tag']) {
     if (params.get(field) && form.elements[field]) {
@@ -244,30 +242,6 @@ if (page === 'index') {
       });
       load(1);
     });
-  }
-
-  function renderCommunityStats() {
-    if (!statsHost) return;
-    const parts = [];
-    if (typeof communityCounts.posts === 'number') {
-      parts.push(
-        '<span class="portada__stat"><strong class="tabular-nums">' + e(communityCounts.posts) + '</strong> ' +
-        (communityCounts.posts === 1 ? 'artículo' : 'artículos') + '</span>'
-      );
-    }
-    if (typeof communityCounts.blogs === 'number') {
-      parts.push(
-        '<span class="portada__stat"><strong class="tabular-nums">' + e(communityCounts.blogs) + '</strong> ' +
-        (communityCounts.blogs === 1 ? 'blog' : 'blogs') + '</span>'
-      );
-    }
-    if (typeof communityCounts.categories === 'number') {
-      parts.push(
-        '<span class="portada__stat"><strong class="tabular-nums">' + e(communityCounts.categories) + '</strong> ' +
-        (communityCounts.categories === 1 ? 'categoría' : 'categorías') + '</span>'
-      );
-    }
-    statsHost.innerHTML = parts.join('<span class="portada__stat-sep" aria-hidden="true">·</span>');
   }
 
   function syncCategoryChips() {
@@ -335,11 +309,6 @@ if (page === 'index') {
       if (v !== revision) return;
 
       const list = items(data);
-      const total = payload(data)?.pagination?.total;
-      if (!hasFilters && activeFeed === 'all' && typeof total === 'number') {
-        communityCounts.posts = total;
-        renderCommunityStats();
-      }
 
       if (activeFeed === 'following' && !hasFilters && !list.length) {
         if (featured) {
@@ -372,10 +341,7 @@ if (page === 'index') {
     loading(blogsHost);
     try {
       const res = await api('/blogs?limit=6');
-      const data = payload(res);
       const list = items(res);
-      communityCounts.blogs = typeof data?.total === 'number' ? data.total : list.length;
-      renderCommunityStats();
 
       if (!list.length) {
         empty(blogsHost, 'Todavía no hay blogs públicos registrados. Crea el tuyo para inaugurar la comunidad.');
@@ -464,8 +430,6 @@ if (page === 'index') {
     try {
       const list = await categories(form.elements.category, initialCategory, c => c.slug);
       form.elements.category.options[0].textContent = 'Todas las categorías';
-      communityCounts.categories = list.length;
-      renderCommunityStats();
       renderCategoryChips(list);
       $('#filter-status').replaceChildren();
       if (initialCategory) load(1);
