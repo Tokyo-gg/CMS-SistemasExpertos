@@ -9,6 +9,7 @@ import {
   defaultCoverUrl,
   avatarMarkup,
   attachAvatarFallbacks,
+  renderMarkdown,
   date,
   readingStats,
   loading,
@@ -95,6 +96,137 @@ if (document.body.dataset.page === 'post') {
     }
   }
 
+  const progressBar = $('#reading-progress');
+  let progressTick = false;
+
+  function updateReadingProgress() {
+    progressTick = false;
+    if (!progressBar) return;
+    const article = $('#article');
+    if (!article || article.hidden) {
+      progressBar.style.transform = 'scaleX(0)';
+      return;
+    }
+    const contentEl = $('#article-content');
+    const target = contentEl || article;
+    const rect = target.getBoundingClientRect();
+    const start = rect.top + window.scrollY - 80;
+    const end = rect.bottom + window.scrollY - window.innerHeight * 0.65;
+    const span = Math.max(1, end - start);
+    const ratio = Math.min(1, Math.max(0, (window.scrollY - start) / span));
+    progressBar.style.transform = 'scaleX(' + ratio.toFixed(4) + ')';
+  }
+
+  window.addEventListener('scroll', () => {
+    if (!progressTick) {
+      progressTick = true;
+      requestAnimationFrame(updateReadingProgress);
+    }
+  }, { passive: true });
+  window.addEventListener('resize', updateReadingProgress, { passive: true });
+
+  function renderAuthorCard(p) {
+    const card = $('#author-card');
+    if (!card || !p?.authorId) return;
+    const author = p.authorId;
+    const blog = p.blogId;
+    const authorName = author.name || 'Autor';
+    const bio = author.bio || 'Autor independiente en Punto.';
+    card.innerHTML =
+      '<div class="author-card__inner">' +
+      avatarMarkup(author, 'lg') +
+      '<div class="author-card__info">' +
+      '<span class="author-card__label">Sobre el autor</span>' +
+      '<h2 id="author-card-name" class="author-card__name">' + e(authorName) + '</h2>' +
+      (author.username ? '<p class="author-card__handle">@' + e(author.username) + '</p>' : '') +
+      '<p class="author-card__bio">' + e(bio) + '</p>' +
+      '</div>' +
+      (blog?.slug
+        ? '<a class="filtro filtro--sm author-card__btn" href="blog.html?slug=' + encodeURIComponent(blog.slug) + '">Visitar ' + e(blog.name || 'blog') + ' →</a>'
+        : '') +
+      '</div>';
+    card.hidden = false;
+    attachAvatarFallbacks(card);
+  }
+
+  async function loadRelated(p) {
+    const section = $('#related-section');
+    const host = $('#related-posts');
+    if (!section || !host) return;
+
+    try {
+      const currentId = idOf(p);
+      const picked = [];
+      const seen = new Set([currentId]);
+
+      const addUnique = list => {
+        for (const item of list) {
+          const itemId = idOf(item);
+          if (!itemId || seen.has(itemId)) continue;
+          seen.add(itemId);
+          picked.push(item);
+          if (picked.length >= 3) break;
+        }
+      };
+
+      if (p.categoryId?.slug) {
+        const sameCat = items(await api('/posts?category=' + encodeURIComponent(p.categoryId.slug) + '&limit=4'));
+        addUnique(sameCat);
+      }
+      if (picked.length < 3) {
+        const recent = items(await api('/posts?limit=4'));
+        addUnique(recent);
+      }
+
+      if (!picked.length) {
+        section.hidden = true;
+        return;
+      }
+
+      host.innerHTML =
+        '<div class="row g-4">' +
+        picked.map(item => {
+          const href = 'post.html?slug=' + encodeURIComponent(item.slug);
+          const img = postCoverUrl(item);
+          const fallback = defaultCoverUrl(item);
+          const authorName = item.authorId?.name || 'Autor';
+          return (
+            '<div class="col-12 col-md-4">' +
+            '<article class="related-card">' +
+            '<a class="related-card__media" href="' + href + '" aria-label="Leer ' + e(item.title) + '">' +
+            '<img src="' + e(img) + '" data-fallback="' + e(fallback) + '" alt="" loading="lazy">' +
+            '</a>' +
+            '<div class="post-entry__cat">' + e(item.categoryId?.name || 'Publicación') + '</div>' +
+            '<h3 class="related-card__title"><a href="' + href + '">' + e(item.title) + '</a></h3>' +
+            '<div class="related-card__meta">' +
+            avatarMarkup(item.authorId || authorName, 'xs') +
+            '<span>' + e(authorName) + '</span>' +
+            (item.readingMinutes ? '<span aria-hidden="true">·</span><span class="tabular-nums">' + e(item.readingMinutes) + ' min</span>' : '') +
+            '</div>' +
+            '</article>' +
+            '</div>'
+          );
+        }).join('') +
+        '</div>';
+
+      host.querySelectorAll('img[data-fallback]').forEach(img => {
+        img.addEventListener('error', () => {
+          const fb = img.dataset.fallback;
+          if (fb && !img.dataset.fallbackApplied && img.getAttribute('src') !== fb) {
+            img.dataset.fallbackApplied = '1';
+            img.src = fb;
+            return;
+          }
+          img.closest('.related-card__media')?.remove();
+        });
+      });
+      attachAvatarFallbacks(host);
+      section.hidden = false;
+    } catch {
+      section.hidden = true;
+    }
+  }
+
   async function load() {
     loading($('#article-load'));
 
@@ -109,6 +241,11 @@ if (document.body.dataset.page === 'post') {
 
       $('#article-title').textContent = post.title;
       document.title = post.title + ' · Punto';
+      const lead = $('#article-excerpt');
+      if (lead) {
+        lead.textContent = post.excerpt || '';
+        lead.hidden = !post.excerpt;
+      }
       const avatarHost = $('#article-author-avatar');
       if (avatarHost) {
         avatarHost.innerHTML = avatarMarkup(post.authorId || authorName, 'sm');
@@ -116,7 +253,7 @@ if (document.body.dataset.page === 'post') {
       }
       $('#article-meta').textContent = `${authorName} · ${date(post.publishedAt)} · ${minutes} min de lectura`;
       $('#article-category').textContent = post.categoryId?.name || 'Publicación';
-      $('#article-content').textContent = post.content || '';
+      $('#article-content').innerHTML = renderMarkdown(post.content || '');
 
       const tagsHost = $('#article-tags');
       const tagList = post.tags || [];
@@ -158,11 +295,44 @@ if (document.body.dataset.page === 'post') {
 
       $('#article').hidden = false;
       $('#article-load').replaceChildren();
+      renderAuthorCard(post);
+      updateReadingProgress();
       reactions();
       comments(1);
+      loadRelated(post);
     } catch (err) {
       failure($('#article-load'), err, load);
     }
+  }
+
+  const shareBtn = $('#share-post');
+  if (shareBtn) {
+    shareBtn.onclick = async () => {
+      const shareUrl = location.href;
+      try {
+        if (navigator.share && /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent)) {
+          await navigator.share({ title: post?.title || document.title, url: shareUrl });
+          return;
+        }
+        if (navigator.clipboard?.writeText) {
+          await navigator.clipboard.writeText(shareUrl);
+        } else {
+          const temp = document.createElement('input');
+          temp.value = shareUrl;
+          document.body.append(temp);
+          temp.select();
+          document.execCommand('copy');
+          temp.remove();
+        }
+        shareBtn.innerHTML = '<i class="bi bi-check2" aria-hidden="true"></i><span>Enlace copiado</span>';
+        notice($('#interaction-status'), 'Enlace del artículo copiado al portapapeles.', 'success');
+        setTimeout(() => {
+          shareBtn.innerHTML = '<i class="bi bi-share" aria-hidden="true"></i><span>Compartir</span>';
+        }, 2500);
+      } catch {
+        notice($('#interaction-status'), 'No se pudo copiar el enlace automáticamente. Cópialo desde la barra de dirección.', 'info');
+      }
+    };
   }
 
   $('#like').onclick = async () => {

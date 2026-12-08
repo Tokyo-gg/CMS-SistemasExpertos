@@ -11,6 +11,7 @@ import {
   avatarMarkup,
   attachAvatarFallbacks,
   bindImagePicker,
+  renderMarkdown,
   monogram,
   date,
   readingStats,
@@ -602,8 +603,123 @@ if (page === 'editor') {
     let dirty = false;
     const fieldset = $('fieldset', form);
     const coverPreview = $('#editor-cover-preview');
+    const contentField = form.elements.content;
+    const previewPane = $('#editor-preview');
+    const tabWrite = $('#tab-write');
+    const tabPreview = $('#tab-preview');
+    const mdActions = $('#md-actions');
 
     fieldset.disabled = true;
+
+    function setEditorMode(mode) {
+      const isPreview = mode === 'preview';
+      if (contentField) contentField.hidden = isPreview;
+      if (previewPane) {
+        previewPane.hidden = !isPreview;
+        if (isPreview) {
+          const rendered = renderMarkdown(contentField?.value || '');
+          previewPane.innerHTML = rendered || '<p class="ayuda">Todavía no has escrito contenido para previsualizar.</p>';
+        }
+      }
+      if (mdActions) mdActions.hidden = isPreview;
+      if (tabWrite) {
+        tabWrite.classList.toggle('is-active', !isPreview);
+        tabWrite.setAttribute('aria-selected', String(!isPreview));
+      }
+      if (tabPreview) {
+        tabPreview.classList.toggle('is-active', isPreview);
+        tabPreview.setAttribute('aria-selected', String(isPreview));
+      }
+    }
+
+    function applyMarkdown(kind) {
+      if (!contentField || contentField.disabled) return;
+      const start = contentField.selectionStart ?? contentField.value.length;
+      const end = contentField.selectionEnd ?? contentField.value.length;
+      const val = contentField.value;
+      const selected = val.slice(start, end);
+      let replacement = '';
+      let cursorStart = start;
+      let cursorEnd = end;
+
+      if (kind === 'bold') {
+        const inner = selected || 'texto en negrita';
+        replacement = '**' + inner + '**';
+        cursorStart = start + 2;
+        cursorEnd = cursorStart + inner.length;
+      } else if (kind === 'italic') {
+        const inner = selected || 'texto en cursiva';
+        replacement = '*' + inner + '*';
+        cursorStart = start + 1;
+        cursorEnd = cursorStart + inner.length;
+      } else if (kind === 'code') {
+        if (selected.includes('\n')) {
+          replacement = '\n```\n' + selected + '\n```\n';
+          cursorStart = start + 5;
+          cursorEnd = cursorStart + selected.length;
+        } else {
+          const inner = selected || 'codigo';
+          replacement = '`' + inner + '`';
+          cursorStart = start + 1;
+          cursorEnd = cursorStart + inner.length;
+        }
+      } else if (kind === 'link') {
+        const inner = selected || 'texto del enlace';
+        replacement = '[' + inner + '](https://)';
+        cursorStart = start + inner.length + 3;
+        cursorEnd = cursorStart + 8;
+      } else if (kind === 'h2') {
+        const prefix = start > 0 && val[start - 1] !== '\n' ? '\n\n## ' : '## ';
+        const inner = selected || 'Subtítulo';
+        replacement = prefix + inner;
+        cursorStart = start + prefix.length;
+        cursorEnd = cursorStart + inner.length;
+      } else if (kind === 'quote') {
+        const inner = selected || 'Cita destacada';
+        const prefix = start > 0 && val[start - 1] !== '\n' ? '\n\n' : '';
+        replacement = prefix + inner.split('\n').map(l => '> ' + l).join('\n');
+        cursorStart = start + prefix.length + 2;
+        cursorEnd = start + replacement.length;
+      } else if (kind === 'list') {
+        const inner = selected || 'Elemento de lista';
+        const prefix = start > 0 && val[start - 1] !== '\n' ? '\n\n' : '';
+        replacement = prefix + inner.split('\n').map(l => '- ' + l).join('\n');
+        cursorStart = start + prefix.length + 2;
+        cursorEnd = start + replacement.length;
+      } else {
+        return;
+      }
+
+      contentField.focus();
+      contentField.setSelectionRange(start, end);
+      if (!document.execCommand || !document.execCommand('insertText', false, replacement)) {
+        contentField.value = val.slice(0, start) + replacement + val.slice(end);
+        form.dispatchEvent(new Event('input', { bubbles: true }));
+      }
+      contentField.setSelectionRange(cursorStart, cursorEnd);
+    }
+
+    if (tabWrite) tabWrite.addEventListener('click', () => setEditorMode('write'));
+    if (tabPreview) tabPreview.addEventListener('click', () => setEditorMode('preview'));
+    if (mdActions) {
+      mdActions.addEventListener('click', ev => {
+        const btn = ev.target.closest('[data-md]');
+        if (btn) applyMarkdown(btn.dataset.md);
+      });
+    }
+    if (contentField) {
+      contentField.addEventListener('keydown', ev => {
+        if (!(ev.ctrlKey || ev.metaKey)) return;
+        const key = ev.key.toLowerCase();
+        if (key === 'b') {
+          ev.preventDefault();
+          applyMarkdown('bold');
+        } else if (key === 'i') {
+          ev.preventDefault();
+          applyMarkdown('italic');
+        }
+      });
+    }
 
     function autoResizeField(field) {
       if (!field) return;

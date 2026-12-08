@@ -46,6 +46,129 @@ export function readingStats(text = '') {
   return { words, minutes };
 }
 
+function formatInlineMarkdown(escapedText) {
+  const tokens = [];
+  const hold = html => {
+    const idx = tokens.length;
+    tokens.push(html);
+    return '\u0000T' + idx + '\u0000';
+  };
+
+  let out = escapedText.replace(/`([^`\n]+)`/g, (_, code) =>
+    hold('<code class="md-inline-code">' + code + '</code>')
+  );
+
+  out = out.replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (_, label, rawHref) => {
+    const decoded = rawHref
+      .replace(/&amp;/g, '&')
+      .replace(/&#39;/g, "'")
+      .replace(/&quot;/g, '"');
+    const url = safeURL(decoded);
+    if (!url) return label;
+    return hold(
+      '<a href="' + escapeHTML(url) + '" target="_blank" rel="noopener noreferrer nofollow ugc">' + label + '</a>'
+    );
+  });
+
+  out = out.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+  out = out.replace(/(^|[^*])\*([^*\n]+)\*(?!\*)/g, '$1<em>$2</em>');
+
+  out = out.replace(/\u0000T(\d+)\u0000/g, (_, i) => tokens[Number(i)] || '');
+  return out;
+}
+
+export function renderMarkdown(source = '') {
+  const normalized = String(source || '').replace(/\u0000/g, '').replace(/\r\n?/g, '\n').trim();
+  if (!normalized) return '';
+
+  const lines = normalized.split('\n');
+  const html = [];
+  let i = 0;
+
+  while (i < lines.length) {
+    const line = lines[i];
+
+    if (!line.trim()) {
+      i += 1;
+      continue;
+    }
+
+    if (/^```/.test(line.trim())) {
+      const codeLines = [];
+      i += 1;
+      while (i < lines.length && !/^```/.test(lines[i].trim())) {
+        codeLines.push(lines[i]);
+        i += 1;
+      }
+      if (i < lines.length) i += 1;
+      html.push('<pre class="md-code"><code>' + escapeHTML(codeLines.join('\n')) + '</code></pre>');
+      continue;
+    }
+
+    if (/^(?:---+|\*\*\*+)$/.test(line.trim())) {
+      html.push('<hr class="md-rule">');
+      i += 1;
+      continue;
+    }
+
+    const heading = line.match(/^(#{1,3})\s+(.+)$/);
+    if (heading) {
+      const level = heading[1].length >= 3 ? 'h3' : 'h2';
+      html.push('<' + level + '>' + formatInlineMarkdown(escapeHTML(heading[2].trim())) + '</' + level + '>');
+      i += 1;
+      continue;
+    }
+
+    if (/^>\s?/.test(line)) {
+      const quoteLines = [];
+      while (i < lines.length && /^>\s?/.test(lines[i])) {
+        quoteLines.push(formatInlineMarkdown(escapeHTML(lines[i].replace(/^>\s?/, ''))));
+        i += 1;
+      }
+      html.push('<blockquote class="md-quote"><p>' + quoteLines.join('<br>') + '</p></blockquote>');
+      continue;
+    }
+
+    if (/^[-*]\s+/.test(line)) {
+      const listItems = [];
+      while (i < lines.length && /^[-*]\s+/.test(lines[i])) {
+        listItems.push('<li>' + formatInlineMarkdown(escapeHTML(lines[i].replace(/^[-*]\s+/, ''))) + '</li>');
+        i += 1;
+      }
+      html.push('<ul class="md-list">' + listItems.join('') + '</ul>');
+      continue;
+    }
+
+    if (/^\d+\.\s+/.test(line)) {
+      const listItems = [];
+      while (i < lines.length && /^\d+\.\s+/.test(lines[i])) {
+        listItems.push('<li>' + formatInlineMarkdown(escapeHTML(lines[i].replace(/^\d+\.\s+/, ''))) + '</li>');
+        i += 1;
+      }
+      html.push('<ol class="md-list">' + listItems.join('') + '</ol>');
+      continue;
+    }
+
+    const paraLines = [];
+    while (
+      i < lines.length &&
+      lines[i].trim() &&
+      !/^```/.test(lines[i].trim()) &&
+      !/^(?:---+|\*\*\*+)$/.test(lines[i].trim()) &&
+      !/^#{1,3}\s+/.test(lines[i]) &&
+      !/^>\s?/.test(lines[i]) &&
+      !/^[-*]\s+/.test(lines[i]) &&
+      !/^\d+\.\s+/.test(lines[i])
+    ) {
+      paraLines.push(formatInlineMarkdown(escapeHTML(lines[i])));
+      i += 1;
+    }
+    html.push('<p>' + paraLines.join('<br>') + '</p>');
+  }
+
+  return html.join('');
+}
+
 export function token() {
   try {
     return localStorage.getItem('punto_token');

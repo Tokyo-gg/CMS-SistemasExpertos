@@ -83,7 +83,7 @@ Respuesta `200`:
 | `GET /api/me/stats` | Autor | Conteo `{ posts, drafts, comments, reactions }` |
 | `GET /api/me/posts` | Autor | Query: `status` (`borrador`/`publicado`/`archivado` o en inglés), `q`, `page`, `limit` |
 | `GET /api/me/posts/:id` | Propietario | Detalle de publicación propia para el editor |
-| `POST /api/posts` | Autor | `{ title, excerpt, content, coverUrl, categoryId, tags }` -> crea en estado `draft` (`201`). `coverUrl` admite URL `http/https` (máx. 2048), `/assets/...` o imagen `data:image/(jpeg\|png\|webp)` (máx. 260 KB en base64) |
+| `POST /api/posts` | Autor | `{ title, excerpt, content, coverUrl, categoryId, tags }` -> crea en estado `draft` (`201`). `content` admite Markdown ligero renderizado de forma segura en el cliente; `coverUrl` admite URL `http/https` (máx. 2048), `/assets/...` o imagen `data:image/(jpeg\|png\|webp)` (máx. 260 KB en base64) |
 | `PUT /api/posts/:id` | Propietario | Actualiza campos propios conservando `publishedAt` (`403` si es ajeno, `409` si está archivado) |
 | `PATCH /api/posts/:id/publish` | Propietario | `{ published: true \| false }` -> exige título y >= 50 caracteres para publicar (`400` si no cumple) |
 | `DELETE /api/posts/:id` | Propietario | Borrado lógico: cambia `status` a `archived` |

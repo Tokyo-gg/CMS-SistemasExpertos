@@ -102,6 +102,22 @@
                   placeholder="Resumen corto opcional para el listado público…"
                 ></textarea>
 
+                <div class="md-toolbar" role="toolbar" aria-label="Formato del artículo">
+                  <div class="md-toolbar__actions" id="md-actions">
+                    <button type="button" class="md-btn" data-md="h2" title="Subtítulo (##)">H2</button>
+                    <button type="button" class="md-btn" data-md="bold" title="Negrita (Ctrl+B)"><strong>B</strong></button>
+                    <button type="button" class="md-btn" data-md="italic" title="Cursiva (Ctrl+I)"><em>I</em></button>
+                    <button type="button" class="md-btn" data-md="quote" title="Cita"><i class="bi bi-quote" aria-hidden="true"></i></button>
+                    <button type="button" class="md-btn" data-md="list" title="Lista"><i class="bi bi-list-ul" aria-hidden="true"></i></button>
+                    <button type="button" class="md-btn" data-md="code" title="Código"><i class="bi bi-code-slash" aria-hidden="true"></i></button>
+                    <button type="button" class="md-btn" data-md="link" title="Enlace"><i class="bi bi-link-45deg" aria-hidden="true"></i></button>
+                  </div>
+                  <div class="md-toolbar__tabs" role="tablist" aria-label="Modo de edición">
+                    <button type="button" id="tab-write" class="md-tab is-active" role="tab" aria-selected="true" aria-controls="content">Escribir</button>
+                    <button type="button" id="tab-preview" class="md-tab" role="tab" aria-selected="false" aria-controls="editor-preview">Vista previa</button>
+                  </div>
+                </div>
+
                 <label class="visually-hidden" for="content">Contenido</label>
                 <textarea
                   class="writing-body-input"
@@ -113,7 +129,9 @@
                   aria-describedby="content-help"
                 ></textarea>
 
-                <p class="ayuda pt-2 border-top" id="content-help">Texto plano. Se conservan los párrafos. Mínimo 50 caracteres para publicar.</p>
+                <div id="editor-preview" class="editor-preview article-content" role="tabpanel" aria-labelledby="tab-preview" hidden></div>
+
+                <p class="ayuda pt-2 border-top" id="content-help">Admite formato Markdown ligero (## subtítulo, **negrita**, *cursiva*, &gt; cita, - lista, código y enlaces). Mínimo 50 caracteres para publicar.</p>
               </div>
             </section>
 

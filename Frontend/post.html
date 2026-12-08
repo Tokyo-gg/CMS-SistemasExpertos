@@ -18,6 +18,7 @@
   <script type="module" src="js/comments.js"></script>
 </head>
 <body data-page="post">
+  <div id="reading-progress" class="reading-progress" aria-hidden="true"></div>
   <a href="#main-content" class="skip-link">Saltar al contenido</a>
 
   <header class="site-header">
@@ -69,6 +70,7 @@
           </div>
 
           <h1 id="article-title" class="portada__titulo portada__titulo--sm"></h1>
+          <p id="article-excerpt" class="article-lead" hidden></p>
           <div class="article-byline-row">
             <span id="article-author-avatar"></span>
             <p id="article-meta" class="article-byline mb-0"></p>
@@ -77,19 +79,27 @@
 
         <img id="article-cover" class="article-cover" alt="" hidden>
 
-        <div id="article-content" class="article-content preserve"></div>
+        <div id="article-content" class="article-content"></div>
 
         <div id="article-tags" class="article-topics" aria-label="Etiquetas del artículo"></div>
 
         <footer class="article-reactions">
-          <button id="like" type="button" class="filtro btn-like" aria-pressed="false" disabled>
-            <i class="bi bi-heart" aria-hidden="true"></i>
-            <span>Me gusta · 0</span>
-          </button>
-          <span class="footer-note">Reacciona o comparte un comentario.</span>
+          <div class="article-reactions__actions">
+            <button id="like" type="button" class="filtro btn-like" aria-pressed="false" disabled>
+              <i class="bi bi-heart" aria-hidden="true"></i>
+              <span>Me gusta · 0</span>
+            </button>
+            <button id="share-post" type="button" class="filtro">
+              <i class="bi bi-share" aria-hidden="true"></i>
+              <span>Compartir</span>
+            </button>
+          </div>
+          <span class="footer-note">Reacciona, comparte o deja un comentario.</span>
         </footer>
 
         <div id="interaction-status" class="mb-3" aria-live="polite"></div>
+
+        <section id="author-card" class="author-card" aria-labelledby="author-card-name" hidden></section>
 
         <section class="mt-4" aria-labelledby="comments-title">
           <h2 id="comments-title" class="bloque__titulo">Comentarios</h2>
@@ -113,6 +123,14 @@
 
           <div id="comments-list" aria-live="polite"></div>
           <nav id="comment-pages" class="pagination-bar" aria-label="Páginas de comentarios"></nav>
+        </section>
+
+        <section id="related-section" class="bloque" aria-labelledby="related-title" hidden>
+          <div class="bloque__cabecera">
+            <h2 id="related-title" class="bloque__titulo">Seguir leyendo</h2>
+            <a class="enlace" href="index.html">Ver todo →</a>
+          </div>
+          <div id="related-posts"></div>
         </section>
       </article>
     </div>

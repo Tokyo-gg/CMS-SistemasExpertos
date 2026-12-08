@@ -6,14 +6,14 @@
 
 - Abre `http://localhost:3000` para ver los artículos publicados más recientes.
 - Usa la barra superior para buscar por palabras clave (filtra mientras escribes), elegir una categoría o abrir **Más filtros** para filtrar por autor o etiqueta.
-- Haz clic en cualquier artículo para leerlo completo, ver sus comentarios o abrir el blog público del autor.
+- Haz clic en cualquier artículo para leerlo completo con formato editorial, barra de progreso de lectura, tarjeta del autor, botón para compartir enlace, comentarios y artículos relacionados.
 - Puedes alternar entre modo claro y oscuro con el botón de sol/luna en la barra superior.
 
 ### 2. Autor
 
 - Regístrate en **Crear cuenta** (`auth.html#register`) e inicia sesión.
 - Entra a **Mi blog** (`blog-settings.html`) para crear tu espacio (nombre, slug único, descripción y logo/portada por URL o subiendo imagen desde tu equipo) y actualizar tu perfil público con fotografía de autor.
-- Desde **Escritorio** (`dashboard.html`) o **Publicaciones** (`my-posts.html`), haz clic en **Escribir artículo** para abrir el editor (`editor.html`), donde también puedes subir una portada o pegar una URL.
+- Desde **Escritorio** (`dashboard.html`) o **Publicaciones** (`my-posts.html`), haz clic en **Escribir artículo** para abrir el editor (`editor.html`), donde cuentas con barra de formato Markdown ligero, pestaña de **Vista previa** en vivo y carga directa de imagen de portada.
 - Guarda avances con **Guardar borrador** (solo tú los ves) y publica cuando tengas título, categoría y al menos 50 caracteres con **Publicar artículo**.
 - Puedes despublicar desde el editor o archivar desde **Publicaciones** (con confirmación).
 - En los artículos publicados puedes dar **Me gusta**, comentar y ocultar comentarios en tus propios artículos.
