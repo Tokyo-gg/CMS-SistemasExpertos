@@ -21,7 +21,7 @@ import {
   statusBadge,
   confirmAction
 } from './apiClient.js';
-import { requireUser } from './auth.js';
+import { requireUser, ready } from './auth.js';
 
 function postHref(p, privateView) {
   return privateView
@@ -195,6 +195,18 @@ if (page === 'index') {
     const more = $('#more-filters');
     if (more) more.open = true;
   }
+
+  ready.then(user => {
+    const link = $('#cta-link');
+    if (!user || !link) return;
+    const admin = user.role === 'admin';
+    $('#cta-title').textContent = admin ? 'Modera la comunidad' : 'Sigue escribiendo';
+    $('#cta-text').textContent = admin
+      ? 'Revisa usuarios, blogs y publicaciones desde el panel de administración.'
+      : 'Tu escritorio tiene tus borradores y tus artículos publicados.';
+    link.textContent = admin ? 'Ir a administración' : 'Ir a mi escritorio';
+    link.href = admin ? 'admin.html' : 'dashboard.html';
+  });
 
   function renderCommunityStats() {
     if (!statsHost) return;
