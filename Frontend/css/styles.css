@@ -1012,13 +1012,13 @@ textarea {
 }
 
 .post-grid-item {
-  height: 100%;
+  display: flex;
 }
 
 .post-entry {
   display: flex;
   flex-direction: column;
-  height: 100%;
+  width: 100%;
   padding-top: 1rem;
   border-top: 2px solid var(--tinta);
 }
@@ -1120,10 +1120,15 @@ textarea {
   font-weight: 700;
 }
 
+#blogs-grid .row > [class*="col-"],
+#related-posts .row > [class*="col-"] {
+  display: flex;
+}
+
 .blog-card {
   display: flex;
   flex-direction: column;
-  height: 100%;
+  width: 100%;
   padding: 1.25rem;
   background-color: var(--campo);
   border: 2px solid var(--tinta);
@@ -2119,7 +2124,7 @@ textarea {
 .related-card {
   display: flex;
   flex-direction: column;
-  height: 100%;
+  width: 100%;
   padding-top: 0.85rem;
   border-top: 2px solid var(--tinta);
 }
