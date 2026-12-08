@@ -2331,7 +2331,13 @@ body[data-page="admin"] .editorial-table-wrap .table {
 
 body[data-page="admin"] .editorial-table-wrap .table thead th:nth-child(2),
 body[data-page="admin"] .editorial-table-wrap .table tbody td:nth-child(2) {
-  width: 150px;
+  width: 165px;
+}
+
+body[data-page="admin"] .status-tag {
+  min-width: 112px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
 }
 
 body[data-page="admin"] .editorial-table-wrap .table thead th:nth-child(3),
