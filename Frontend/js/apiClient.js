@@ -77,12 +77,20 @@ function formatInlineMarkdown(escapedText) {
   return out;
 }
 
+function headingId(text, used) {
+  const base = 'sec-' + (slugify(text.replace(/[*`[\]()]/g, '')) || 'seccion');
+  const count = used.get(base) || 0;
+  used.set(base, count + 1);
+  return count ? base + '-' + (count + 1) : base;
+}
+
 export function renderMarkdown(source = '') {
   const normalized = String(source || '').replace(/\u0000/g, '').replace(/\r\n?/g, '\n').trim();
   if (!normalized) return '';
 
   const lines = normalized.split('\n');
   const html = [];
+  const usedIds = new Map();
   let i = 0;
 
   while (i < lines.length) {
@@ -114,7 +122,8 @@ export function renderMarkdown(source = '') {
     const heading = line.match(/^(#{1,3})\s+(.+)$/);
     if (heading) {
       const level = heading[1].length >= 3 ? 'h3' : 'h2';
-      html.push('<' + level + '>' + formatInlineMarkdown(escapeHTML(heading[2].trim())) + '</' + level + '>');
+      const headingText = heading[2].trim();
+      html.push('<' + level + ' id="' + headingId(headingText, usedIds) + '">' + formatInlineMarkdown(escapeHTML(headingText)) + '</' + level + '>');
       i += 1;
       continue;
     }

@@ -176,9 +176,18 @@ export async function getPublicBlog(slug) {
       status: POST_STATUS.PUBLISHED,
       categoryId: { $nin: hiddenCats },
     })
-      .select("_id viewsCount")
+      .select("_id viewsCount categoryId")
       .lean(),
   ]);
+
+  const categoryCounts = new Map();
+  for (const p of blogPosts) {
+    const key = String(p.categoryId);
+    categoryCounts.set(key, (categoryCounts.get(key) || 0) + 1);
+  }
+  const blogCategories = categoryCounts.size
+    ? await Category.find({ _id: { $in: [...categoryCounts.keys()] } }).select("name slug").lean()
+    : [];
 
   const postIds = blogPosts.map((p) => p._id);
   const likesCount = postIds.length
@@ -195,6 +204,9 @@ export async function getPublicBlog(slug) {
     likesCount,
     viewsCount,
   };
+  result.categories = blogCategories
+    .map((c) => ({ name: c.name, slug: c.slug, count: categoryCounts.get(String(c._id)) || 0 }))
+    .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name, "es"));
   result.owner = {
     _id: owner._id,
     name: owner.name,

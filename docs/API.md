@@ -69,7 +69,7 @@ Respuesta `200`:
 | Método y ruta | Acceso | Body / Notas |
 |---|---|---|
 | `GET /api/blogs` | Público | Lista de blogs activos con su autor, `postsCount` y `followersCount`. Query: `limit` (default 6, máx. 24) |
-| `GET /api/blogs/:slug` | Público | Info del blog activo, su autor, `followersCount` y `stats` (`postsCount`, `followersCount`, `likesCount`, `viewsCount`); `404` si no existe o está inactivo |
+| `GET /api/blogs/:slug` | Público | Info del blog activo, su autor, `followersCount` y `stats` (`postsCount`, `followersCount`, `likesCount`, `viewsCount`) y `categories` (`name`, `slug`, `count` de sus artículos publicados); `404` si no existe o está inactivo |
 | `GET /api/blogs/:slug/rss.xml` | Público | Feed RSS 2.0 (`application/rss+xml`) con los últimos 20 artículos publicados del blog activo |
 | `GET /api/blogs/:id/follow` | Público / Auth | Devuelve `{ followersCount, following }` del blog activo |
 | `PUT /api/blogs/:id/follow` | Autenticado | Sigue un blog activo de forma idempotente (`400` si es el blog propio) |

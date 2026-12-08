@@ -17,7 +17,7 @@ import {
   pager
 } from './apiClient.js';
 import { requireUser, setCurrentUser, ready, currentUser } from './auth.js';
-import { cards } from './posts.js';
+import { cards, renderFeatured } from './posts.js';
 
 function bindOptionalImage(imgEl, rawUrl) {
   if (!imgEl) return;
@@ -230,6 +230,36 @@ if (document.body.dataset.page === 'blog') {
   }
 
   let latestStats = null;
+  let activeCategory = '';
+
+  function renderBlogChips(list) {
+    const host = $('#blog-chips');
+    if (!host) return;
+    if (list.length < 2) {
+      host.replaceChildren();
+      return;
+    }
+    host.innerHTML =
+      '<button type="button" class="filtro filtro--sm' + (!activeCategory ? ' is-active' : '') + '" data-cat="" aria-pressed="' + String(!activeCategory) + '">Todas</button>' +
+      list.map(c => {
+        const selected = activeCategory === c.slug;
+        return (
+          '<button type="button" class="filtro filtro--sm' + (selected ? ' is-active' : '') +
+          '" data-cat="' + e(c.slug) + '" aria-pressed="' + String(selected) + '">' +
+          e(c.name) + ' <span class="chip-count tabular-nums">' + e(c.count) + '</span></button>'
+        );
+      }).join('');
+  }
+
+  const chipsHost = $('#blog-chips');
+  if (chipsHost) {
+    chipsHost.addEventListener('click', ev => {
+      const btn = ev.target.closest('[data-cat]');
+      if (!btn || btn.dataset.cat === activeCategory) return;
+      activeCategory = btn.dataset.cat;
+      load(1);
+    });
+  }
 
   function renderFollowBar({ followersCount, following, canFollow }) {
     const bar = $('#blog-follow-bar');
@@ -325,8 +355,26 @@ if (document.body.dataset.page === 'blog') {
       }
       initFollow(blog);
 
-      const data = await api('/posts?blogId=' + encodeURIComponent(idOf(blog)) + '&page=' + page + '&limit=9');
-      cards(items(data), $('#blog-posts'), { singleColumn: true });
+      renderBlogChips(blog.categories || []);
+
+      const blogQuery = '/posts?blogId=' + encodeURIComponent(idOf(blog));
+      const featuredHost = $('#blog-featured');
+      let featuredId = '';
+      if (featuredHost) {
+        const wantsFeatured = page === 1 && !activeCategory && (blog.stats?.postsCount || 0) >= 3;
+        const top = wantsFeatured ? items(await api(blogQuery + '&sort=views&limit=1'))[0] : null;
+        if (top) {
+          renderFeatured(top, featuredHost, top.viewsCount > 0 ? 'views' : 'pinned', { stacked: true });
+          featuredId = idOf(top);
+        } else {
+          featuredHost.hidden = true;
+          featuredHost.replaceChildren();
+        }
+      }
+
+      const categoryParam = activeCategory ? '&category=' + encodeURIComponent(activeCategory) : '';
+      const data = await api(blogQuery + '&page=' + page + '&limit=9' + categoryParam);
+      cards(items(data).filter(p => idOf(p) !== featuredId), $('#blog-posts'), { singleColumn: true });
       pager($('#pagination'), data, page, load);
     } catch (error) {
       failure($('#blog-posts'), error, () => load(page));

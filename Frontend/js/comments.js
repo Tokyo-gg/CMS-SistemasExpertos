@@ -293,6 +293,74 @@ if (document.body.dataset.page === 'post') {
     }
   }
 
+  let tocObserver = null;
+
+  function buildToc(heads) {
+    const lateral = $('#article-toc');
+    const plegable = $('#article-toc-mobile');
+    if (tocObserver) {
+      tocObserver.disconnect();
+      tocObserver = null;
+    }
+    if (!lateral || !plegable) return;
+    if (heads.length < 2) {
+      lateral.hidden = true;
+      plegable.hidden = true;
+      return;
+    }
+
+    const list = heads.map(h =>
+      '<li class="toc__item toc__item--' + h.tagName.toLowerCase() + '">' +
+      '<a href="#' + e(h.id) + '" data-toc="' + e(h.id) + '">' + e(h.textContent) + '</a>' +
+      '</li>'
+    ).join('');
+    lateral.querySelector('.toc__lista').innerHTML = list;
+    plegable.querySelector('.toc__lista').innerHTML = list;
+    lateral.hidden = false;
+    plegable.hidden = false;
+
+    if (!('IntersectionObserver' in window)) return;
+    const links = [...document.querySelectorAll('[data-toc]')];
+    tocObserver = new IntersectionObserver(entries => {
+      entries.forEach(entry => {
+        if (!entry.isIntersecting) return;
+        links.forEach(a => a.classList.toggle('is-active', a.dataset.toc === entry.target.id));
+      });
+    }, { rootMargin: '-90px 0px -65% 0px' });
+    heads.forEach(h => tocObserver.observe(h));
+  }
+
+  function addCopyButtons(body) {
+    body.querySelectorAll('pre.md-code').forEach(pre => {
+      const wrap = document.createElement('div');
+      wrap.className = 'md-code-wrap';
+      pre.replaceWith(wrap);
+
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'md-copy';
+      btn.innerHTML = '<i class="bi bi-clipboard" aria-hidden="true"></i><span>Copiar</span>';
+      btn.addEventListener('click', async () => {
+        let label = 'Copiado';
+        try {
+          await navigator.clipboard.writeText(pre.textContent || '');
+        } catch {
+          label = 'No se pudo copiar';
+        }
+        btn.querySelector('span').textContent = label;
+        setTimeout(() => { btn.querySelector('span').textContent = 'Copiar'; }, 2000);
+      });
+
+      wrap.append(pre, btn);
+    });
+  }
+
+  function enhanceArticle() {
+    const body = $('#article-content');
+    buildToc([...body.querySelectorAll('h2[id], h3[id]')]);
+    addCopyButtons(body);
+  }
+
   async function load() {
     loading($('#article-load'));
 
@@ -322,6 +390,7 @@ if (document.body.dataset.page === 'post') {
       $('#article-meta').textContent = `${authorName} · ${date(post.publishedAt)} · ${minutes} min de lectura · ${viewsText}`;
       $('#article-category').textContent = post.categoryId?.name || 'Publicación';
       $('#article-content').innerHTML = renderMarkdown(post.content || '');
+      enhanceArticle();
 
       const tagsHost = $('#article-tags');
       const tagList = post.tags || [];

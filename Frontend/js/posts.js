@@ -119,7 +119,7 @@ export function cards(list, el, options = {}) {
   attachAvatarFallbacks(el);
 }
 
-function renderFeatured(p, el, sort) {
+export function renderFeatured(p, el, sort, options = {}) {
   if (!p) {
     el.hidden = true;
     el.replaceChildren();
@@ -136,17 +136,22 @@ function renderFeatured(p, el, sort) {
       ? 'Más comentado'
       : sort === 'views'
         ? 'Más leído'
-        : 'En portada';
+        : sort === 'pinned'
+          ? 'Destacado'
+          : 'En portada';
+  const stacked = Boolean(options.stacked);
+  const mediaCol = stacked ? 'col-12' : 'col-12 col-lg-7';
+  const bodyCol = stacked ? 'col-12' : 'col-12 col-lg-5';
 
   el.innerHTML =
-    '<article class="featured-story">' +
+    '<article class="featured-story' + (stacked ? ' featured-story--apilada' : '') + '">' +
     '<div class="row g-0 align-items-stretch">' +
-    '<div class="col-12 col-lg-7">' +
+    '<div class="' + mediaCol + '">' +
     '<a class="featured-story__media" href="' + href + '" aria-label="Leer ' + e(p.title || 'Sin título') + '">' +
     '<img src="' + e(img) + '" data-fallback="' + e(fallback) + '" alt="">' +
     '</a>' +
     '</div>' +
-    '<div class="col-12 col-lg-5">' +
+    '<div class="' + bodyCol + '">' +
     '<div class="featured-story__body">' +
     '<div class="featured-story__kicker">' +
     '<span class="featured-badge">' + e(badgeText) + '</span>' +
@@ -503,8 +508,74 @@ if (page === 'dashboard') {
             '</div>'
           ).join('') +
           '</div>';
+        return d;
       } catch (err) {
         failure($('#metrics'), err, loadMetrics);
+        return null;
+      }
+    }
+
+    async function loadOnboarding(statsPromise) {
+      const host = $('#onboarding');
+      if (!host) return;
+      try {
+        const stats = await statsPromise;
+        if (!stats) {
+          host.hidden = true;
+          return;
+        }
+        let blog = null;
+        try {
+          blog = payload(await api('/me/blog'));
+        } catch (err) {
+          if (err.status !== 404) throw err;
+        }
+
+        const published = Math.max(0, (stats.posts || 0) - (stats.drafts || 0));
+        const steps = [
+          {
+            done: Boolean(blog),
+            title: 'Crea tu blog',
+            text: 'Elige un nombre y una dirección propia para tu espacio.',
+            href: 'blog-settings.html',
+            cta: 'Crear mi blog'
+          },
+          {
+            done: published > 0,
+            title: 'Publica tu primer artículo',
+            text: 'Escribe un borrador y publícalo cuando esté listo.',
+            href: 'editor.html',
+            cta: 'Escribir artículo'
+          },
+          {
+            done: Boolean(blog?.coverUrl),
+            title: 'Dale cara a tu blog',
+            text: 'Sube una portada para que tu espacio se reconozca.',
+            href: 'blog-settings.html',
+            cta: 'Personalizar'
+          }
+        ];
+
+        const pending = steps.filter(s => !s.done).length;
+        if (!pending) {
+          host.hidden = true;
+          return;
+        }
+
+        $('#onboarding-progress').textContent = (steps.length - pending) + ' de ' + steps.length + ' completados';
+        $('#onboarding-steps').innerHTML = steps.map((s, i) =>
+          '<li class="paso' + (s.done ? ' paso--hecho' : '') + '">' +
+          '<span class="paso__n" aria-hidden="true">' + (i + 1) + '</span>' +
+          '<h3>' + e(s.title) + '</h3>' +
+          '<p>' + e(s.text) + '</p>' +
+          (s.done
+            ? '<span class="paso__estado"><i class="bi bi-check2" aria-hidden="true"></i> Hecho</span>'
+            : '<a class="filtro filtro--sm" href="' + e(s.href) + '">' + e(s.cta) + '</a>') +
+          '</li>'
+        ).join('');
+        host.hidden = false;
+      } catch {
+        host.hidden = true;
       }
     }
 
@@ -588,7 +659,8 @@ if (page === 'dashboard') {
       });
     }
 
-    await Promise.allSettled([loadMetrics(), loadRecent(), loadSaved()]);
+    const metricsPromise = loadMetrics();
+    await Promise.allSettled([metricsPromise, loadOnboarding(metricsPromise), loadRecent(), loadSaved()]);
   })();
 }
 

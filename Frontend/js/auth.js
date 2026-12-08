@@ -183,6 +183,17 @@ if (document.body.dataset.page === 'auth') {
   window.addEventListener('hashchange', choose);
   choose();
 
+  document.addEventListener('click', ev => {
+    const toggle = ev.target.closest('.password-toggle');
+    if (!toggle) return;
+    const input = toggle.parentElement.querySelector('input');
+    const visible = input.type === 'password';
+    input.type = visible ? 'text' : 'password';
+    toggle.setAttribute('aria-pressed', String(visible));
+    toggle.setAttribute('aria-label', visible ? 'Ocultar contraseña' : 'Mostrar contraseña');
+    toggle.querySelector('i').className = 'bi ' + (visible ? 'bi-eye-slash' : 'bi-eye');
+  });
+
   $('#login-form').addEventListener('submit', e => {
     e.preventDefault();
     submit(e.target, async values => {

@@ -68,6 +68,14 @@
         </div>
       </section>
 
+      <section id="onboarding" class="bloque onboarding" aria-labelledby="onboarding-title" hidden>
+        <div class="bloque__cabecera">
+          <h2 id="onboarding-title" class="bloque__titulo">Empieza por aquí</h2>
+          <span id="onboarding-progress" class="footer-note tabular-nums"></span>
+        </div>
+        <ol id="onboarding-steps" class="pasos"></ol>
+      </section>
+
       <section aria-label="Resumen de actividad">
         <div id="metrics" aria-live="polite"></div>
       </section>
@@ -88,23 +96,44 @@
         <div id="saved-posts" aria-live="polite"></div>
       </section>
 
-      <aside class="callout-bar mt-5" aria-label="Configuración del blog">
-        <div>
-          <h3>Configura tu espacio editorial</h3>
-          <p>Edita el nombre, la dirección amigable, la descripción y tu perfil público de autor.</p>
-        </div>
-        <a class="filtro" href="blog-settings.html">Ir a Mi blog</a>
-      </aside>
     </div>
   </main>
 
   <footer class="site-footer">
-    <div class="container d-flex flex-wrap align-items-center justify-content-between gap-3">
-      <a class="brand" href="index.html">punto<span class="brand-dot" aria-hidden="true">.</span></a>
-      <span class="footer-note">Blogs multiusuario</span>
-      <a href="index.html" class="enlace">Explorar</a>
+    <div class="container">
+      <div class="footer-grid">
+        <div class="footer-col footer-col--marca">
+          <a class="brand" href="index.html">punto<span class="brand-dot" aria-hidden="true">.</span><span class="visually-hidden"> Inicio</span></a>
+          <p class="footer-lema">Un lugar para escribir con calma y leer con atención.</p>
+        </div>
+        <nav class="footer-col" aria-label="Explorar">
+          <h2 class="footer-titulo">Explorar</h2>
+          <ul class="footer-lista">
+            <li><a href="index.html">Últimas lecturas</a></li>
+            <li><a href="index.html#community-blogs">Blogs activos</a></li>
+          </ul>
+        </nav>
+        <nav class="footer-col" aria-label="Escribir">
+          <h2 class="footer-titulo">Escribir</h2>
+          <ul class="footer-lista">
+            <li><a href="editor.html">Nuevo artículo</a></li>
+            <li><a href="blog-settings.html">Mi blog</a></li>
+            <li><a href="dashboard.html">Escritorio</a></li>
+          </ul>
+        </nav>
+        <nav class="footer-col" aria-label="Cuenta">
+          <h2 class="footer-titulo">Cuenta</h2>
+          <ul class="footer-lista">
+            <li><a href="auth.html">Iniciar sesión</a></li>
+            <li><a href="auth.html#register">Crear cuenta</a></li>
+          </ul>
+        </nav>
+      </div>
+      <div class="footer-base">
+        <span class="footer-note">Punto · Blogs multiusuario</span>
+        <p id="session-info" class="footer-note mb-0" role="status"></p>
+      </div>
     </div>
-    <p id="session-info" class="container footer-note mt-2 mb-0" role="status"></p>
   </footer>
 
   <div class="modal fade" id="confirm-modal" tabindex="-1" aria-labelledby="confirm-title" aria-describedby="confirm-message" aria-hidden="true">
