@@ -1,5 +1,6 @@
 import {
   api,
+  API_BASE,
   $,
   payload,
   items,
@@ -213,14 +214,33 @@ if (document.body.dataset.page === 'blog') {
   let activeBlogId = null;
   let isFollowing = false;
 
+  function renderBlogStats(stats) {
+    const host = $('#blog-stats');
+    if (!host || !stats) return;
+    const itemsList = [
+      [stats.postsCount || 0, stats.postsCount === 1 ? 'artículo' : 'artículos'],
+      [stats.followersCount || 0, stats.followersCount === 1 ? 'seguidor' : 'seguidores'],
+      [stats.viewsCount || 0, stats.viewsCount === 1 ? 'lectura' : 'lecturas'],
+      [stats.likesCount || 0, 'me gusta']
+    ];
+    host.innerHTML = itemsList
+      .map(([n, label]) => '<span class="blog-stats__item"><strong class="tabular-nums">' + e(n) + '</strong> ' + e(label) + '</span>')
+      .join('<span class="blog-stats__sep" aria-hidden="true">·</span>');
+    host.hidden = false;
+  }
+
+  let latestStats = null;
+
   function renderFollowBar({ followersCount, following, canFollow }) {
     const bar = $('#blog-follow-bar');
-    const countEl = $('#blog-followers-count');
     const btn = $('#blog-follow-btn');
-    if (!bar || !countEl || !btn) return;
+    if (!bar || !btn) return;
     isFollowing = Boolean(following);
     const total = followersCount || 0;
-    countEl.textContent = total === 1 ? '1 seguidor' : total + ' seguidores';
+    if (latestStats) {
+      latestStats = { ...latestStats, followersCount: total };
+      renderBlogStats(latestStats);
+    }
     bar.hidden = false;
 
     if (!canFollow) {
@@ -282,6 +302,27 @@ if (document.body.dataset.page === 'blog') {
       bindOptionalImage($('#blog-cover'), blog.coverUrl);
       bindOptionalImage($('#blog-logo'), blog.logoUrl);
       renderMark($('#blog-avatar-mark'), blog.owner?.avatarUrl, blog.owner?.name || 'Autor');
+      const rssLink = $('#blog-rss-link');
+      if (rssLink && blog.slug) {
+        const rssUrl = API_BASE + '/blogs/' + encodeURIComponent(blog.slug) + '/rss.xml';
+        rssLink.href = rssUrl;
+        rssLink.hidden = false;
+        const bar = $('#blog-follow-bar');
+        if (bar) bar.hidden = false;
+        let altLink = document.head.querySelector('link[rel="alternate"][type="application/rss+xml"]');
+        if (!altLink) {
+          altLink = document.createElement('link');
+          altLink.rel = 'alternate';
+          altLink.type = 'application/rss+xml';
+          document.head.append(altLink);
+        }
+        altLink.title = blog.name + ' · RSS';
+        altLink.href = rssUrl;
+      }
+      if (blog.stats) {
+        latestStats = blog.stats;
+        renderBlogStats(latestStats);
+      }
       initFollow(blog);
 
       const data = await api('/posts?blogId=' + encodeURIComponent(idOf(blog)) + '&page=' + page + '&limit=9');

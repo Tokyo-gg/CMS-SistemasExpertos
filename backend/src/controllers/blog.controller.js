@@ -20,6 +20,14 @@ export const getBlog = asyncHandler(async (req, res) => {
   res.status(200).json({ success: true, data: blog });
 });
 
+export const getBlogRss = asyncHandler(async (req, res) => {
+  const origin = process.env.PUBLIC_URL || process.env.CLIENT_URL || `${req.protocol}://${req.get("host")}`;
+  const xml = await blogService.getPublicBlogRss(req.params.slug, origin);
+  res.set("Content-Type", "application/rss+xml; charset=utf-8");
+  res.set("Cache-Control", "public, max-age=300");
+  res.status(200).send(xml);
+});
+
 export const getMyBlog = asyncHandler(async (req, res) => {
   const blog = await blogService.getMyBlog(req.user._id);
   res.status(200).json({ success: true, data: blog });

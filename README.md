@@ -89,9 +89,9 @@ Express sirve tanto la API en `/api` como los archivos de `Frontend/`:
 
 - **Autenticación y perfil:** `POST /api/auth/register`, `POST /api/auth/login`, `GET /api/auth/me`, `PUT /api/auth/me`
 - **Categorías:** `GET /api/categories`
-- **Blogs:** `GET /api/blogs/:slug`, `GET /api/me/blog`, `POST /api/blogs`, `PUT /api/blogs/:id`
-- **Publicaciones:** `GET /api/posts`, `GET /api/posts/:slug`, `GET /api/me/stats`, `GET /api/me/posts`, `GET /api/me/posts/:id`, `POST /api/posts`, `PUT /api/posts/:id`, `PATCH /api/posts/:id/publish`, `DELETE /api/posts/:id`
-- **Comentarios y reacciones:** `GET /api/posts/:id/comments`, `POST /api/posts/:id/comments`, `DELETE /api/comments/:id`, `GET /api/posts/:id/reactions`, `POST /api/posts/:id/reactions`, `PUT /api/posts/:id/reactions`, `DELETE /api/posts/:id/reactions/:type`
+- **Blogs, seguimiento y RSS:** `GET /api/blogs`, `GET /api/blogs/:slug`, `GET /api/blogs/:slug/rss.xml`, `GET/PUT/DELETE /api/blogs/:id/follow`, `GET /api/me/blog`, `POST /api/blogs`, `PUT /api/blogs/:id`
+- **Publicaciones y guardados:** `GET /api/posts`, `GET /api/posts/:slug`, `GET /api/me/stats`, `GET /api/me/posts`, `GET /api/me/posts/:id`, `GET /api/me/bookmarks`, `GET/PUT/DELETE /api/posts/:id/bookmark`, `POST /api/posts`, `PUT /api/posts/:id`, `PATCH /api/posts/:id/publish`, `DELETE /api/posts/:id`
+- **Comentarios y reacciones:** `GET /api/posts/:id/comments`, `POST /api/posts/:id/comments`, `PUT /api/comments/:id`, `DELETE /api/comments/:id`, `GET /api/posts/:id/reactions`, `POST /api/posts/:id/reactions`, `PUT /api/posts/:id/reactions`, `DELETE /api/posts/:id/reactions/:type`
 - **Administración:** `GET /api/admin/stats`, `GET /api/admin/users`, `PATCH /api/admin/users/:id/status`, `GET /api/admin/blogs`, `PATCH /api/admin/blogs/:id/status`, `GET /api/admin/posts`, `PATCH /api/admin/posts/:id/status`, `GET /api/admin/comments`, `PATCH /api/admin/comments/:id/status`, `GET /api/admin/categories`, `POST /api/admin/categories`, `PUT /api/admin/categories/:id`
 
 ## Documentación

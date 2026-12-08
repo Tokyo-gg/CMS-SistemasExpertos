@@ -3,10 +3,48 @@ import { User, USER_STATUS } from "../models/User.js";
 import { Post, POST_STATUS } from "../models/Post.js";
 import { Category, CATEGORY_STATUS } from "../models/Category.js";
 import { Follow } from "../models/Follow.js";
+import { Reaction } from "../models/Reaction.js";
 import { AppError } from "../utils/AppError.js";
 import { toSlug } from "../utils/slug.js";
 
 const ALLOWED_FIELDS = ["name", "description", "slug", "logoUrl", "coverUrl"];
+
+function escapeXml(value = "") {
+  return String(value ?? "")
+    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, "")
+    .replace(/[&<>"']/g, (c) => ({
+      "&": "&amp;",
+      "<": "&lt;",
+      ">": "&gt;",
+      '"': "&quot;",
+      "'": "&apos;",
+    }[c]));
+}
+
+function plainSummary(text = "", maxLen = 240) {
+  const clean = String(text || "")
+    .replace(/```[\s\S]*?```/g, " ")
+    .replace(/`([^`]+)`/g, "$1")
+    .replace(/\[([^\]]+)\]\([^)]+\)/g, "$1")
+    .replace(/^[#>*\-\d.\s]+/gm, "")
+    .replace(/[*_~]/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+  if (clean.length <= maxLen) return clean;
+  const cut = clean.slice(0, maxLen);
+  const lastSpace = cut.lastIndexOf(" ");
+  return (lastSpace > 40 ? cut.slice(0, lastSpace) : cut).trim() + "…";
+}
+
+function safeOrigin(raw = "") {
+  try {
+    const u = new URL(raw);
+    if (u.protocol === "http:" || u.protocol === "https:") {
+      return u.origin;
+    }
+  } catch {}
+  return "http://localhost:3000";
+}
 
 export async function listPublicBlogs({ limit = 6 } = {}) {
   const l = Math.min(Math.max(parseInt(limit) || 6, 1), 24);
@@ -126,11 +164,37 @@ export async function getPublicBlog(slug) {
 
   if (!blog || !blog.ownerId) throw new AppError("Blog no encontrado", 404);
   const owner = blog.ownerId;
-  const inactiveUsers = await User.find({ status: { $ne: USER_STATUS.ACTIVE } }).distinct("_id");
-  const followersCount = await Follow.countDocuments({ blogId: blog._id, followerId: { $nin: inactiveUsers } });
+  const [inactiveUsers, hiddenCats] = await Promise.all([
+    User.find({ status: { $ne: USER_STATUS.ACTIVE } }).distinct("_id"),
+    Category.find({ status: { $ne: CATEGORY_STATUS.ACTIVE } }).distinct("_id"),
+  ]);
+
+  const [followersCount, blogPosts] = await Promise.all([
+    Follow.countDocuments({ blogId: blog._id, followerId: { $nin: inactiveUsers } }),
+    Post.find({
+      blogId: blog._id,
+      status: POST_STATUS.PUBLISHED,
+      categoryId: { $nin: hiddenCats },
+    })
+      .select("_id viewsCount")
+      .lean(),
+  ]);
+
+  const postIds = blogPosts.map((p) => p._id);
+  const likesCount = postIds.length
+    ? await Reaction.countDocuments({ postId: { $in: postIds } })
+    : 0;
+  const viewsCount = blogPosts.reduce((sum, p) => sum + (p.viewsCount || 0), 0);
+
   const result = blog.toJSON();
   delete result.ownerId;
   result.followersCount = followersCount;
+  result.stats = {
+    postsCount: blogPosts.length,
+    followersCount,
+    likesCount,
+    viewsCount,
+  };
   result.owner = {
     _id: owner._id,
     name: owner.name,
@@ -139,6 +203,80 @@ export async function getPublicBlog(slug) {
     avatarUrl: owner.avatarUrl,
   };
   return result;
+}
+
+export async function getPublicBlogRss(slug, rawOrigin = "") {
+  const blog = await Blog.findOne({
+    slug: toSlug(slug),
+    status: BLOG_STATUS.ACTIVE,
+  })
+    .select("name slug description updatedAt ownerId")
+    .populate({
+      path: "ownerId",
+      select: "_id",
+      match: { status: USER_STATUS.ACTIVE },
+    })
+    .lean();
+
+  if (!blog || !blog.ownerId) throw new AppError("Blog no encontrado", 404);
+
+  const origin = safeOrigin(rawOrigin);
+  const hiddenCats = await Category.find({
+    status: { $ne: CATEGORY_STATUS.ACTIVE },
+  }).distinct("_id");
+
+  const posts = await Post.find({
+    blogId: blog._id,
+    status: POST_STATUS.PUBLISHED,
+    categoryId: { $nin: hiddenCats },
+  })
+    .select("title slug excerpt content publishedAt categoryId")
+    .sort({ publishedAt: -1, _id: -1 })
+    .limit(20)
+    .populate("categoryId", "name")
+    .lean();
+
+  const blogLink = `${origin}/blog.html?slug=${encodeURIComponent(blog.slug)}`;
+  const feedLink = `${origin}/api/blogs/${encodeURIComponent(blog.slug)}/rss.xml`;
+  const lastDate = posts[0]?.publishedAt
+    ? new Date(posts[0].publishedAt).toUTCString()
+    : new Date(blog.updatedAt || Date.now()).toUTCString();
+
+  const itemsXml = posts
+    .map((p) => {
+      const postUrl = `${origin}/post.html?slug=${encodeURIComponent(p.slug)}`;
+      const summary = p.excerpt ? p.excerpt.trim() : plainSummary(p.content, 240);
+      const pubDate = new Date(p.publishedAt || Date.now()).toUTCString();
+      const catTag = p.categoryId?.name
+        ? `<category>${escapeXml(p.categoryId.name)}</category>`
+        : "";
+      return (
+        "<item>" +
+        `<title>${escapeXml(p.title)}</title>` +
+        `<link>${escapeXml(postUrl)}</link>` +
+        `<guid isPermaLink="true">${escapeXml(postUrl)}</guid>` +
+        `<pubDate>${escapeXml(pubDate)}</pubDate>` +
+        `<description>${escapeXml(summary)}</description>` +
+        catTag +
+        "</item>"
+      );
+    })
+    .join("");
+
+  return (
+    '<?xml version="1.0" encoding="UTF-8"?>' +
+    '<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">' +
+    "<channel>" +
+    `<title>${escapeXml(blog.name)} · Punto</title>` +
+    `<link>${escapeXml(blogLink)}</link>` +
+    `<description>${escapeXml(blog.description || `Publicaciones de ${blog.name} en Punto.`)}</description>` +
+    "<language>es</language>" +
+    `<lastBuildDate>${escapeXml(lastDate)}</lastBuildDate>` +
+    `<atom:link href="${escapeXml(feedLink)}" rel="self" type="application/rss+xml"/>` +
+    itemsXml +
+    "</channel>" +
+    "</rss>"
+  );
 }
 
 export async function getMyBlog(ownerId) {
