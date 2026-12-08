@@ -11,11 +11,11 @@
   --error: #8c1d3b;
 
   --ok-fg: #1c1618;
-  --ok-bg: #ebe6de;
+  --ok-bg: #efe9e2;
   --draft-fg: #6e4726;
-  --draft-bg: #f1e6da;
+  --draft-bg: #f4eadc;
   --arch-fg: #5b4e53;
-  --arch-bg: #e7e1e4;
+  --arch-bg: #eae3e6;
   --err-fg: #8c1d3b;
   --err-bg: #f4e4e9;
   --info-fg: #4e4247;
@@ -2335,14 +2335,37 @@ body[data-page="admin"] .editorial-table-wrap .table tbody td:nth-child(2) {
 }
 
 body[data-page="admin"] .status-tag {
-  min-width: 112px;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
+  min-width: 108px;
+  text-transform: capitalize;
+  letter-spacing: 0;
 }
 
 body[data-page="admin"] .editorial-table-wrap .table thead th:nth-child(3),
 body[data-page="admin"] .editorial-table-wrap .table tbody td:nth-child(3) {
   width: 248px;
+}
+
+body[data-page="admin"] .table-actions .filtro--sm {
+  background-color: var(--papel);
+  color: var(--tinta);
+  border-color: var(--tinta);
+}
+
+body[data-page="admin"] .table-actions .filtro--sm:hover:not(:disabled) {
+  background-color: var(--tinta);
+  color: var(--papel);
+}
+
+body[data-page="admin"] .table-actions .btn-outline-danger {
+  background-color: var(--err-bg);
+  color: var(--err-fg);
+  border-color: var(--acento);
+}
+
+body[data-page="admin"] .table-actions .btn-outline-danger:hover:not(:disabled) {
+  background-color: var(--acento);
+  color: var(--papel);
+  border-color: var(--acento);
 }
 
 body[data-page="admin"] .table-actions .btn-outline-danger,
@@ -2411,12 +2434,12 @@ body[data-page="admin"] .table-actions button[data-action="edit"] {
   align-items: center;
   justify-content: center;
   min-width: 96px;
-  padding: 0.22rem 0.65rem;
+  padding: 0.24rem 0.7rem;
   font-size: 0.84rem;
-  font-weight: 800;
-  font-stretch: 85%;
+  font-weight: 700;
+  font-stretch: 88%;
   line-height: 1.25;
-  border: 1.5px solid currentColor;
+  border: 1px solid var(--borde-suave);
   white-space: nowrap;
 }
 
