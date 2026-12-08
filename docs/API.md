@@ -33,7 +33,7 @@ Authorization: Bearer <token>
 | `POST /api/auth/register` | Público | `{ name, username, email, password }` -> `201` / `409` |
 | `POST /api/auth/login` | Público | `{ email, password }` -> `200` con `{ user, token }` / `401` |
 | `GET /api/auth/me` | Autenticado | Devuelve perfil del usuario actual sin `passwordHash` |
-| `PUT /api/auth/me` | Autenticado | `{ name, bio, avatarUrl }` -> actualiza perfil público |
+| `PUT /api/auth/me` | Autenticado | `{ name, bio, avatarUrl }` -> actualiza perfil público (`avatarUrl` admite URL `http/https` hasta 2048 caracteres o imagen `data:image/(jpeg\|png\|webp)` hasta 70 KB en base64) |
 
 Ejemplo de `POST /api/auth/login`:
 
@@ -68,21 +68,22 @@ Respuesta `200`:
 
 | Método y ruta | Acceso | Body / Notas |
 |---|---|---|
+| `GET /api/blogs` | Público | Lista de blogs activos con su autor y `postsCount`. Query: `limit` (default 6, máx. 24) |
 | `GET /api/blogs/:slug` | Público | Info del blog activo y su autor (`404` si no existe o está inactivo) |
 | `GET /api/me/blog` | Autenticado | Blog del usuario actual (`404` si aún no crea uno) |
-| `POST /api/blogs` | Autor | `{ name, slug, description, logoUrl, coverUrl }` -> `201` / `409` |
+| `POST /api/blogs` | Autor | `{ name, slug, description, logoUrl, coverUrl }` -> `201` / `409` (`logoUrl` hasta 70 KB y `coverUrl` hasta 260 KB en base64, o URL `http/https`) |
 | `PUT /api/blogs/:id` | Propietario | `{ name, description, logoUrl, coverUrl }` -> `200` / `403` |
 
 ## 4. Publicaciones (`/api/posts` y `/api/me`)
 
 | Método y ruta | Acceso | Parámetros / Body |
 |---|---|---|
-| `GET /api/posts` | Público | Query: `q`, `category` (slug), `tag`, `author` (username), `blogId`, `page`, `limit` |
+| `GET /api/posts` | Público | Query: `q`, `category` (slug), `tag`, `author` (username), `blogId`, `sort` (`recent` \| `popular` \| `discussed` \| `oldest`), `page`, `limit`. Cada ítem incluye `readingMinutes`, `likesCount` y `commentsCount` |
 | `GET /api/posts/:slug` | Público | Detalle completo solo si está `published` y su autor/blog/categoría están activos |
 | `GET /api/me/stats` | Autor | Conteo `{ posts, drafts, comments, reactions }` |
 | `GET /api/me/posts` | Autor | Query: `status` (`borrador`/`publicado`/`archivado` o en inglés), `q`, `page`, `limit` |
 | `GET /api/me/posts/:id` | Propietario | Detalle de publicación propia para el editor |
-| `POST /api/posts` | Autor | `{ title, excerpt, content, coverUrl, categoryId, tags }` -> crea en estado `draft` (`201`) |
+| `POST /api/posts` | Autor | `{ title, excerpt, content, coverUrl, categoryId, tags }` -> crea en estado `draft` (`201`). `coverUrl` admite URL `http/https` (máx. 2048), `/assets/...` o imagen `data:image/(jpeg\|png\|webp)` (máx. 260 KB en base64) |
 | `PUT /api/posts/:id` | Propietario | Actualiza campos propios conservando `publishedAt` (`403` si es ajeno, `409` si está archivado) |
 | `PATCH /api/posts/:id/publish` | Propietario | `{ published: true \| false }` -> exige título y >= 50 caracteres para publicar (`400` si no cumple) |
 | `DELETE /api/posts/:id` | Propietario | Borrado lógico: cambia `status` a `archived` |

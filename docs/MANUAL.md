@@ -12,8 +12,8 @@
 ### 2. Autor
 
 - Regístrate en **Crear cuenta** (`auth.html#register`) e inicia sesión.
-- Entra a **Mi blog** (`blog-settings.html`) para crear tu espacio (nombre, slug único, descripción y URLs opcionales de logo/portada) y actualizar tu perfil público.
-- Desde **Escritorio** (`dashboard.html`) o **Publicaciones** (`my-posts.html`), haz clic en **Escribir artículo** para abrir el editor (`editor.html`).
+- Entra a **Mi blog** (`blog-settings.html`) para crear tu espacio (nombre, slug único, descripción y logo/portada por URL o subiendo imagen desde tu equipo) y actualizar tu perfil público con fotografía de autor.
+- Desde **Escritorio** (`dashboard.html`) o **Publicaciones** (`my-posts.html`), haz clic en **Escribir artículo** para abrir el editor (`editor.html`), donde también puedes subir una portada o pegar una URL.
 - Guarda avances con **Guardar borrador** (solo tú los ves) y publica cuando tengas título, categoría y al menos 50 caracteres con **Publicar artículo**.
 - Puedes despublicar desde el editor o archivar desde **Publicaciones** (con confirmación).
 - En los artículos publicados puedes dar **Me gusta**, comentar y ocultar comentarios en tus propios artículos.

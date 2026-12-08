@@ -4,7 +4,10 @@ import {
   payload,
   items,
   idOf,
-  safeURL,
+  safeImageURL,
+  escapeHTML as e,
+  monogram,
+  bindImagePicker,
   slugify,
   loading,
   failure,
@@ -16,7 +19,7 @@ import { cards } from './posts.js';
 
 function bindOptionalImage(imgEl, rawUrl) {
   if (!imgEl) return;
-  const url = safeURL(rawUrl);
+  const url = safeImageURL(rawUrl);
   if (!url) {
     imgEl.hidden = true;
     imgEl.removeAttribute('src');
@@ -30,6 +33,23 @@ function bindOptionalImage(imgEl, rawUrl) {
     imgEl.hidden = false;
   };
   imgEl.src = url;
+}
+
+function renderMark(el, rawUrl, name) {
+  if (!el) return;
+  const url = safeImageURL(rawUrl);
+  const letter = monogram(name || 'P');
+  if (!url) {
+    el.innerHTML = '<span class="avatar__initial">' + e(letter) + '</span>';
+    return;
+  }
+  el.innerHTML = '<img src="' + e(url) + '" alt="" data-monogram="' + e(letter) + '">';
+  const img = el.querySelector('img');
+  if (img) {
+    img.addEventListener('error', () => {
+      el.innerHTML = '<span class="avatar__initial">' + e(letter) + '</span>';
+    }, { once: true });
+  }
 }
 
 if (document.body.dataset.page === 'blog-settings') {
@@ -46,9 +66,45 @@ if (document.body.dataset.page === 'blog-settings') {
 
     $('fieldset', form).disabled = true;
 
-    for (const key of ['name', 'bio', 'avatarUrl']) {
-      profile.elements[key].value = user[key] || '';
-    }
+    const logoPicker = bindImagePicker({
+      form,
+      hiddenInput: $('#logoUrl'),
+      urlInput: $('#logoUrl-input'),
+      fileInput: $('#logoUrl-file'),
+      uploadBtn: $('#logoUrl-upload'),
+      clearBtn: $('#logoUrl-clear'),
+      statusEl: $('#logoUrl-status'),
+      preset: 'logo',
+      onChange: syncPreview
+    });
+
+    const coverPicker = bindImagePicker({
+      form,
+      hiddenInput: $('#coverUrl'),
+      urlInput: $('#coverUrl-input'),
+      fileInput: $('#coverUrl-file'),
+      uploadBtn: $('#coverUrl-upload'),
+      clearBtn: $('#coverUrl-clear'),
+      statusEl: $('#coverUrl-status'),
+      preset: 'cover',
+      onChange: syncPreview
+    });
+
+    const avatarPicker = bindImagePicker({
+      form: profile,
+      hiddenInput: $('#avatarUrl'),
+      urlInput: $('#avatarUrl-input'),
+      fileInput: $('#avatarUrl-file'),
+      uploadBtn: $('#avatarUrl-upload'),
+      clearBtn: $('#avatarUrl-clear'),
+      statusEl: $('#avatarUrl-status'),
+      preset: 'avatar',
+      onChange: syncPreview
+    });
+
+    profile.elements.name.value = user.name || '';
+    profile.elements.bio.value = user.bio || '';
+    avatarPicker.setValue(user.avatarUrl || '');
 
     function syncPreview() {
       const blogName = form.elements.name.value.trim() || 'Nombre de tu blog';
@@ -63,9 +119,9 @@ if (document.body.dataset.page === 'blog-settings') {
       $('#preview-author-name').textContent = authorName;
       $('#preview-author-bio').textContent = authorBio;
 
-      bindOptionalImage($('#preview-cover'), form.elements.coverUrl.value.trim());
-      bindOptionalImage($('#preview-logo'), form.elements.logoUrl.value.trim());
-      bindOptionalImage($('#preview-avatar'), profile.elements.avatarUrl.value.trim());
+      bindOptionalImage($('#preview-cover'), coverPicker.getValue());
+      renderMark($('#preview-logo-mark'), logoPicker.getValue(), blogName);
+      renderMark($('#preview-avatar-mark'), avatarPicker.getValue(), authorName);
     }
 
     form.elements.name.addEventListener('input', () => {
@@ -94,9 +150,11 @@ if (document.body.dataset.page === 'blog-settings') {
 
         if (blog) {
           blogId = idOf(blog);
-          for (const key of ['name', 'description', 'slug', 'logoUrl', 'coverUrl']) {
+          for (const key of ['name', 'description', 'slug']) {
             form.elements[key].value = blog[key] || '';
           }
+          logoPicker.setValue(blog.logoUrl || '');
+          coverPicker.setValue(blog.coverUrl || '');
           slugField.readOnly = true;
           $('#slug-help').textContent = 'La dirección queda fija después de crear el blog.';
           $('#view-blog').href = 'blog.html?slug=' + encodeURIComponent(blog.slug);
@@ -121,6 +179,8 @@ if (document.body.dataset.page === 'blog-settings') {
         blogId = idOf(blog) || blogId;
         slugField.value = blog.slug;
         slugField.readOnly = true;
+        logoPicker.setValue(blog.logoUrl || '');
+        coverPicker.setValue(blog.coverUrl || '');
         $('#slug-help').textContent = 'La dirección queda fija después de crear el blog.';
         $('#view-blog').href = 'blog.html?slug=' + encodeURIComponent(blog.slug);
         $('#view-blog').hidden = false;
@@ -135,6 +195,7 @@ if (document.body.dataset.page === 'blog-settings') {
         async values => {
           const updated = payload(await api('/auth/me', { method: 'PUT', body: values }));
           setCurrentUser(updated);
+          avatarPicker.setValue(updated.avatarUrl || '');
           syncPreview();
         },
         'Perfil actualizado.'
@@ -165,7 +226,7 @@ if (document.body.dataset.page === 'blog') {
 
       bindOptionalImage($('#blog-cover'), blog.coverUrl);
       bindOptionalImage($('#blog-logo'), blog.logoUrl);
-      bindOptionalImage($('#blog-avatar'), blog.owner?.avatarUrl);
+      renderMark($('#blog-avatar-mark'), blog.owner?.avatarUrl, blog.owner?.name || 'Autor');
 
       const data = await api('/posts?blogId=' + encodeURIComponent(idOf(blog)) + '&page=' + page + '&limit=9');
       cards(items(data), $('#blog-posts'), { singleColumn: true });

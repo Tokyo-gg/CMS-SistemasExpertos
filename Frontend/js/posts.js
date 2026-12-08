@@ -5,9 +5,12 @@ import {
   items,
   idOf,
   escapeHTML as e,
-  safeURL,
+  safeImageURL,
   postCoverUrl,
   defaultCoverUrl,
+  avatarMarkup,
+  attachAvatarFallbacks,
+  bindImagePicker,
   monogram,
   date,
   readingStats,
@@ -97,7 +100,7 @@ export function cards(list, el, options = {}) {
         '<div class="post-entry__meta">' +
         (privateView
           ? statusBadge(p.status) + '<span>' + e(date(p.updatedAt)) + '</span>'
-          : '<div class="post-entry__byline"><span class="post-entry__autor">' + e(authorName) + '</span><span aria-hidden="true">·</span><time>' + e(date(p.publishedAt)) + '</time></div>' + renderEngagement(p)) +
+          : '<div class="post-entry__byline">' + avatarMarkup(p.authorId || authorName, 'xs') + '<span class="post-entry__autor">' + e(authorName) + '</span><span aria-hidden="true">·</span><time>' + e(date(p.publishedAt)) + '</time></div>' + renderEngagement(p)) +
         '</div>' +
         '</article>' +
         '</div>'
@@ -106,6 +109,7 @@ export function cards(list, el, options = {}) {
     '</div>';
 
   attachCoverFallbacks(el);
+  attachAvatarFallbacks(el);
 }
 
 function renderFeatured(p, el, sort) {
@@ -145,7 +149,7 @@ function renderFeatured(p, el, sort) {
       ? '<a class="featured-story__blog" href="blog.html?slug=' + encodeURIComponent(p.blogId.slug) + '">' + e(p.blogId.name) + '</a>'
       : '') +
     '<div class="featured-story__footer">' +
-    '<div class="post-entry__byline"><span class="post-entry__autor">' + e(authorName) + '</span><span aria-hidden="true">·</span><time>' + e(date(p.publishedAt)) + '</time></div>' +
+    '<div class="post-entry__byline">' + avatarMarkup(p.authorId || authorName, 'sm') + '<span class="post-entry__autor">' + e(authorName) + '</span><span aria-hidden="true">·</span><time>' + e(date(p.publishedAt)) + '</time></div>' +
     renderEngagement(p) +
     '</div>' +
     '<a class="enlace featured-story__cta" href="' + href + '">Leer artículo →</a>' +
@@ -156,6 +160,7 @@ function renderFeatured(p, el, sort) {
 
   el.hidden = false;
   attachCoverFallbacks(el);
+  attachAvatarFallbacks(el);
 }
 
 export async function categories(select, selected = '', key = idOf) {
@@ -341,7 +346,7 @@ if (page === 'index') {
         '<div class="row g-4">' +
         list.map(b => {
           const href = 'blog.html?slug=' + encodeURIComponent(b.slug);
-          const logo = safeURL(b.logoUrl);
+          const logo = safeImageURL(b.logoUrl);
           const count = b.postsCount || 0;
           const countLabel = count === 1 ? '1 artículo' : count + ' artículos';
           return (
@@ -355,7 +360,7 @@ if (page === 'index') {
             '</div>' +
             '<div class="min-w-0">' +
             '<h3 class="blog-card__titulo"><a href="' + href + '">' + e(b.name) + '</a></h3>' +
-            '<p class="blog-card__autor">Por ' + e(b.owner?.name || 'Autor') + '</p>' +
+            '<p class="blog-card__autor">' + avatarMarkup(b.owner || 'Autor', 'xs') + '<span>Por ' + e(b.owner?.name || 'Autor') + '</span></p>' +
             '</div>' +
             '</div>' +
             '<p class="blog-card__desc">' + e(b.description || 'Publicación independiente dentro de Punto.') + '</p>' +
@@ -369,6 +374,7 @@ if (page === 'index') {
         }).join('') +
         '</div>';
 
+      attachAvatarFallbacks(blogsHost);
       blogsHost.querySelectorAll('.blog-card__mark img').forEach(img => {
         img.addEventListener('error', () => {
           const box = img.parentElement;
@@ -623,8 +629,8 @@ if (page === 'editor') {
       $('#reading-stats').textContent = `${words} ${wordLabel} · ${minutes} min`;
     }
 
-    function updateCoverPreview() {
-      const url = safeURL(form.elements.coverUrl.value.trim());
+    function updateCoverPreview(rawUrl) {
+      const url = safeImageURL(rawUrl ?? form.elements.coverUrl.value.trim());
       if (!url) {
         coverPreview.hidden = true;
         coverPreview.removeAttribute('src');
@@ -634,6 +640,18 @@ if (page === 'editor') {
       coverPreview.onload = () => { coverPreview.hidden = false; };
       coverPreview.src = url;
     }
+
+    const coverPicker = bindImagePicker({
+      form,
+      hiddenInput: $('#coverUrl'),
+      urlInput: $('#coverUrl-input'),
+      fileInput: $('#coverUrl-file'),
+      uploadBtn: $('#coverUrl-upload'),
+      clearBtn: $('#coverUrl-clear'),
+      statusEl: $('#coverUrl-status'),
+      preset: 'cover',
+      onChange: updateCoverPreview
+    });
 
     function show(post) {
       form.elements.slug.value = post.slug || '';
@@ -680,15 +698,16 @@ if (page === 'editor') {
         await loadCategoriesSafe(post?.categoryId?._id || '');
 
         if (post) {
-          for (const key of ['title', 'excerpt', 'content', 'coverUrl']) {
+          for (const key of ['title', 'excerpt', 'content']) {
             if (form.elements[key]) form.elements[key].value = post[key] || '';
           }
+          coverPicker.setValue(post.coverUrl || '');
           form.elements.tags.value = (post.tags || []).join(', ');
           show(post);
         }
 
         updateReadingStats();
-        updateCoverPreview();
+        updateCoverPreview(coverPicker.getValue());
         autoResizeAll();
 
         if (post?.status === 'archived') {
@@ -709,9 +728,6 @@ if (page === 'editor') {
       updateReadingStats();
       autoResizeAll();
     };
-
-    form.elements.coverUrl.addEventListener('change', updateCoverPreview);
-    form.elements.coverUrl.addEventListener('input', updateCoverPreview);
 
     window.addEventListener('beforeunload', ev => {
       if (dirty) {
@@ -744,6 +760,7 @@ if (page === 'editor') {
         }
 
         show(saved);
+        coverPicker.setValue(saved.coverUrl || '');
 
         if (publish) {
           saved = payload(await api('/posts/' + encodeURIComponent(id) + '/publish', {

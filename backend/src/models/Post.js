@@ -1,5 +1,5 @@
 import mongoose from "mongoose";
-import { httpUrl } from "../utils/url.js";
+import { imageUrl, MAX_COVER_DATA_LENGTH } from "../utils/url.js";
 
 export const POST_STATUS = {
   DRAFT: "draft",
@@ -37,7 +37,7 @@ const postSchema = new mongoose.Schema(
     },
     excerpt: { type: String, trim: true, maxlength: 300, default: "" },
     content: { type: String, trim: true, maxlength: 50000, default: "" },
-    coverUrl: { type: String, trim: true, maxlength: 500, default: "", validate: httpUrl },
+    coverUrl: { type: String, trim: true, default: "", validate: imageUrl(MAX_COVER_DATA_LENGTH) },
     categoryId: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "Category",

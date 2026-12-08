@@ -68,6 +68,8 @@ export function saveToken(value) {
   }
 }
 
+const DATA_IMAGE_RE = /^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/]+=*$/;
+
 export function safeURL(value) {
   if (!value) return '';
   try {
@@ -76,6 +78,16 @@ export function safeURL(value) {
   } catch {
     return '';
   }
+}
+
+export function safeImageURL(value) {
+  if (!value || typeof value !== 'string') return '';
+  const trimmed = value.trim();
+  if (!trimmed) return '';
+  if (trimmed.startsWith('data:')) {
+    return trimmed.length <= 260000 && DATA_IMAGE_RE.test(trimmed) ? trimmed : '';
+  }
+  return safeURL(trimmed);
 }
 
 const COVER_BY_CATEGORY = {
@@ -100,7 +112,220 @@ export function defaultCoverUrl(post) {
 }
 
 export function postCoverUrl(post) {
-  return safeURL(post?.coverUrl) || defaultCoverUrl(post);
+  return safeImageURL(post?.coverUrl) || defaultCoverUrl(post);
+}
+
+export function avatarMarkup(person, size = 'sm') {
+  const name = typeof person === 'string' ? person : (person?.name || 'Usuario');
+  const url = typeof person === 'object' ? safeImageURL(person?.avatarUrl) : '';
+  const letter = monogram(name);
+  return (
+    '<span class="avatar avatar--' + escapeHTML(size) + '" aria-hidden="true">' +
+    (url
+      ? '<img src="' + escapeHTML(url) + '" alt="" loading="lazy" data-monogram="' + escapeHTML(letter) + '">'
+      : '<span class="avatar__initial">' + escapeHTML(letter) + '</span>') +
+    '</span>'
+  );
+}
+
+export function attachAvatarFallbacks(root = document) {
+  root.querySelectorAll('.avatar img[data-monogram]').forEach(img => {
+    if (img.dataset.fallbackBound) return;
+    img.dataset.fallbackBound = '1';
+    img.addEventListener('error', () => {
+      const wrap = img.parentElement;
+      if (wrap) {
+        wrap.innerHTML = '<span class="avatar__initial">' + escapeHTML(img.dataset.monogram || 'P') + '</span>';
+      }
+    }, { once: true });
+  });
+}
+
+const IMAGE_PRESETS = {
+  avatar: { square: true, maxW: 256, maxH: 256, maxChars: 68000 },
+  logo: { square: true, maxW: 256, maxH: 256, maxChars: 68000 },
+  cover: { square: false, maxW: 1200, maxH: 750, maxChars: 250000 }
+};
+
+export async function compressImageFile(file, presetName = 'avatar') {
+  const allowed = ['image/jpeg', 'image/png', 'image/webp'];
+  if (!file || !allowed.includes(file.type)) {
+    throw new Error('Selecciona una imagen JPG, PNG o WebP.');
+  }
+  if (file.size > 6 * 1024 * 1024) {
+    throw new Error('La imagen supera los 6 MB permitidos.');
+  }
+
+  const cfg = IMAGE_PRESETS[presetName] || IMAGE_PRESETS.avatar;
+  const rawDataUrl = await new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result || ''));
+    reader.onerror = () => reject(new Error('No se pudo leer el archivo de imagen.'));
+    reader.readAsDataURL(file);
+  });
+
+  const img = await new Promise((resolve, reject) => {
+    const el = new Image();
+    el.onload = () => resolve(el);
+    el.onerror = () => reject(new Error('No se pudo leer el archivo de imagen.'));
+    el.src = rawDataUrl;
+  });
+
+  const canvas = document.createElement('canvas');
+  const ctx = canvas.getContext('2d');
+  let sw = img.naturalWidth || img.width;
+  let sh = img.naturalHeight || img.height;
+  let sx = 0;
+  let sy = 0;
+
+  if (cfg.square) {
+    const side = Math.min(sw, sh);
+    sx = Math.floor((sw - side) / 2);
+    sy = Math.floor((sh - side) / 2);
+    sw = side;
+    sh = side;
+    const target = Math.min(side, cfg.maxW);
+    canvas.width = target;
+    canvas.height = target;
+  } else {
+    const ratio = Math.min(1, cfg.maxW / sw, cfg.maxH / sh);
+    canvas.width = Math.max(1, Math.round(sw * ratio));
+    canvas.height = Math.max(1, Math.round(sh * ratio));
+  }
+
+  ctx.fillStyle = '#faf8f5';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.drawImage(img, sx, sy, sw, sh, 0, 0, canvas.width, canvas.height);
+
+  const formats = ['image/webp', 'image/jpeg'];
+  const qualities = [0.84, 0.72, 0.6, 0.48];
+  const scales = cfg.square ? [1, 0.75] : [1, 0.75, 0.55];
+  let best = '';
+
+  for (const scale of scales) {
+    if (scale < 1) {
+      const nextW = Math.max(64, Math.round(canvas.width * scale));
+      const nextH = Math.max(64, Math.round(canvas.height * scale));
+      canvas.width = nextW;
+      canvas.height = nextH;
+      ctx.fillStyle = '#faf8f5';
+      ctx.fillRect(0, 0, nextW, nextH);
+      ctx.drawImage(img, sx, sy, sw, sh, 0, 0, nextW, nextH);
+    }
+
+    for (const mime of formats) {
+      for (const q of qualities) {
+        const candidate = canvas.toDataURL(mime, q);
+        if (!candidate.startsWith('data:' + mime + ';base64,')) break;
+        if (candidate.length <= cfg.maxChars) {
+          best = candidate;
+          break;
+        }
+      }
+      if (best) break;
+    }
+    if (best) break;
+  }
+
+  if (!best) {
+    throw new Error('La imagen sigue siendo demasiado pesada tras optimizarla. Prueba con otra.');
+  }
+
+  const kb = Math.max(1, Math.round((best.length * 0.75) / 1024));
+  return { dataUrl: best, kb };
+}
+
+export function bindImagePicker({
+  form,
+  hiddenInput,
+  urlInput,
+  fileInput,
+  uploadBtn,
+  clearBtn,
+  statusEl,
+  preset = 'avatar',
+  onChange
+}) {
+  const defaultPlaceholder = urlInput.getAttribute('placeholder') || 'https://…';
+
+  function notify(val) {
+    if (typeof onChange === 'function') onChange(val);
+  }
+
+  function setStatus(text, isError = false) {
+    if (!statusEl) return;
+    statusEl.textContent = text || '';
+    statusEl.classList.toggle('is-error', Boolean(isError));
+  }
+
+  function syncButtons(val) {
+    if (clearBtn) clearBtn.hidden = !val;
+  }
+
+  function setValue(raw = '', label = '') {
+    const val = String(raw || '').trim();
+    hiddenInput.value = val;
+    if (val.startsWith('data:')) {
+      urlInput.value = '';
+      urlInput.placeholder = 'Imagen subida desde tu equipo (o pega otra URL)';
+      setStatus(label || 'Imagen lista desde tu equipo');
+    } else {
+      urlInput.value = val;
+      urlInput.placeholder = defaultPlaceholder;
+      setStatus(label);
+    }
+    syncButtons(val);
+    notify(val);
+  }
+
+  urlInput.addEventListener('input', () => {
+    const val = urlInput.value.trim();
+    if (val) {
+      hiddenInput.value = val;
+      setStatus('');
+    } else if (!hiddenInput.value.startsWith('data:')) {
+      hiddenInput.value = '';
+      setStatus('');
+    }
+    syncButtons(hiddenInput.value);
+    notify(hiddenInput.value);
+  });
+
+  uploadBtn.addEventListener('click', () => {
+    fileInput.value = '';
+    fileInput.click();
+  });
+
+  fileInput.addEventListener('change', async () => {
+    const file = fileInput.files?.[0];
+    if (!file) return;
+    uploadBtn.disabled = true;
+    setStatus('Optimizando imagen…');
+    try {
+      const { dataUrl, kb } = await compressImageFile(file, preset);
+      setValue(dataUrl, 'Imagen cargada (' + kb + ' KB). Guarda para aplicar.');
+      form.dispatchEvent(new Event('input', { bubbles: true }));
+    } catch (err) {
+      setStatus(err.message, true);
+    } finally {
+      uploadBtn.disabled = false;
+      fileInput.value = '';
+    }
+  });
+
+  if (clearBtn) {
+    clearBtn.addEventListener('click', () => {
+      setValue('', 'Imagen quitada. Guarda para aplicar.');
+      form.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+  }
+
+  syncButtons(hiddenInput.value);
+
+  return {
+    setValue,
+    getValue: () => hiddenInput.value
+  };
 }
 
 export async function api(path, { method = 'GET', body, signal, ...rest } = {}) {

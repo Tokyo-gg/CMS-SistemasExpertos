@@ -6,6 +6,8 @@ import {
   submit,
   notice,
   escapeHTML,
+  avatarMarkup,
+  attachAvatarFallbacks,
   failure
 } from './apiClient.js';
 
@@ -45,9 +47,14 @@ function nav() {
   roles.hidden = false;
   roles.querySelectorAll('a:not(#admin-link)').forEach(a => { a.hidden = isAdmin; });
 
+  const profileHref = isAdmin ? 'admin.html' : 'blog-settings.html';
   auth.innerHTML =
+    '<a class="nav-user" href="' + profileHref + '">' +
+    avatarMarkup(user, 'xs') +
     '<span class="user-name">' + escapeHTML(user.name) + '</span>' +
+    '</a>' +
     '<button type="button" class="filtro filtro--sm" id="logout">Salir</button>';
+  attachAvatarFallbacks(auth);
 
   $('#admin-link').hidden = !isAdmin;
 

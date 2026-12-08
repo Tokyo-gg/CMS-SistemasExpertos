@@ -5,9 +5,10 @@ import {
   items,
   idOf,
   escapeHTML as e,
-  safeURL,
   postCoverUrl,
   defaultCoverUrl,
+  avatarMarkup,
+  attachAvatarFallbacks,
   date,
   readingStats,
   loading,
@@ -50,7 +51,10 @@ if (document.body.dataset.page === 'post') {
           return (
             '<article class="comment-item">' +
             '<div class="comment-head">' +
+            '<div class="comment-author">' +
+            avatarMarkup(c.authorId || authorName, 'sm') +
             '<strong>' + e(authorName) + '</strong>' +
+            '</div>' +
             '<time class="footer-note">' + e(date(c.createdAt)) + '</time>' +
             '</div>' +
             '<p class="comment-body preserve">' + e(c.body) + '</p>' +
@@ -60,6 +64,7 @@ if (document.body.dataset.page === 'post') {
             '</article>'
           );
         }).join('');
+        attachAvatarFallbacks($('#comments-list'));
       }
 
       pager($('#comment-pages'), d, page, comments);
@@ -104,6 +109,11 @@ if (document.body.dataset.page === 'post') {
 
       $('#article-title').textContent = post.title;
       document.title = post.title + ' · Punto';
+      const avatarHost = $('#article-author-avatar');
+      if (avatarHost) {
+        avatarHost.innerHTML = avatarMarkup(post.authorId || authorName, 'sm');
+        attachAvatarFallbacks(avatarHost);
+      }
       $('#article-meta').textContent = `${authorName} · ${date(post.publishedAt)} · ${minutes} min de lectura`;
       $('#article-category').textContent = post.categoryId?.name || 'Publicación';
       $('#article-content').textContent = post.content || '';

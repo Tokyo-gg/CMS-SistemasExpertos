@@ -95,12 +95,26 @@
                 </div>
                 <div class="row g-3 mb-4">
                   <div class="col-sm-6">
-                    <label class="form-label" for="logoUrl">URL del logotipo</label>
-                    <input class="form-control" id="logoUrl" name="logoUrl" type="url" maxlength="2048" placeholder="https://…">
+                    <label class="form-label" for="logoUrl-input">Logotipo del blog</label>
+                    <input type="hidden" id="logoUrl" name="logoUrl">
+                    <input class="form-control" id="logoUrl-input" type="text" inputmode="url" maxlength="2048" placeholder="https://…">
+                    <div class="upload-bar">
+                      <input type="file" id="logoUrl-file" accept="image/jpeg,image/png,image/webp" hidden>
+                      <button type="button" id="logoUrl-upload" class="filtro filtro--sm">Subir logotipo</button>
+                      <button type="button" id="logoUrl-clear" class="enlace enlace--peligro" hidden>Quitar</button>
+                    </div>
+                    <p id="logoUrl-status" class="upload-note" aria-live="polite"></p>
                   </div>
                   <div class="col-sm-6">
-                    <label class="form-label" for="coverUrl">URL de portada</label>
-                    <input class="form-control" id="coverUrl" name="coverUrl" type="url" maxlength="2048" placeholder="https://…">
+                    <label class="form-label" for="coverUrl-input">Portada del blog</label>
+                    <input type="hidden" id="coverUrl" name="coverUrl">
+                    <input class="form-control" id="coverUrl-input" type="text" inputmode="url" maxlength="2048" placeholder="https://…">
+                    <div class="upload-bar">
+                      <input type="file" id="coverUrl-file" accept="image/jpeg,image/png,image/webp" hidden>
+                      <button type="button" id="coverUrl-upload" class="filtro filtro--sm">Subir portada</button>
+                      <button type="button" id="coverUrl-clear" class="enlace enlace--peligro" hidden>Quitar</button>
+                    </div>
+                    <p id="coverUrl-status" class="upload-note" aria-live="polite"></p>
                   </div>
                 </div>
                 <button type="submit" class="btn-guardar">Guardar blog</button>
@@ -122,8 +136,15 @@
                 <textarea class="form-control" id="bio" name="bio" rows="3" maxlength="600" placeholder="Breve presentación como autor."></textarea>
               </div>
               <div class="mb-4">
-                <label class="form-label" for="avatarUrl">URL de tu fotografía</label>
-                <input class="form-control" id="avatarUrl" name="avatarUrl" type="url" maxlength="2048" placeholder="https://…">
+                <label class="form-label" for="avatarUrl-input">Tu fotografía de perfil</label>
+                <input type="hidden" id="avatarUrl" name="avatarUrl">
+                <input class="form-control" id="avatarUrl-input" type="text" inputmode="url" maxlength="2048" placeholder="https://…">
+                <div class="upload-bar">
+                  <input type="file" id="avatarUrl-file" accept="image/jpeg,image/png,image/webp" hidden>
+                  <button type="button" id="avatarUrl-upload" class="filtro filtro--sm">Subir foto</button>
+                  <button type="button" id="avatarUrl-clear" class="enlace enlace--peligro" hidden>Quitar</button>
+                </div>
+                <p id="avatarUrl-status" class="upload-note" aria-live="polite"></p>
               </div>
               <button type="submit" class="filtro">Guardar perfil</button>
               <div data-form-status class="mt-3" aria-live="polite"></div>
@@ -137,7 +158,7 @@
             <img id="preview-cover" class="preview-card__cover" alt="" hidden>
             <div class="preview-card__body">
               <div class="preview-card__head">
-                <img id="preview-logo" class="preview-card__logo" alt="Logotipo del blog" hidden>
+                <span id="preview-logo-mark" class="avatar avatar--md" aria-hidden="true"></span>
                 <div>
                   <h3 id="preview-blog-name" class="preview-card__title">Nombre de tu blog</h3>
                   <div id="preview-blog-slug" class="preview-card__url">punto / blog / tu-blog</div>
@@ -146,7 +167,7 @@
               <p id="preview-blog-desc" class="ayuda mb-0">La descripción aparecerá aquí.</p>
 
               <div class="preview-card__author">
-                <img id="preview-avatar" class="preview-card__avatar" alt="Fotografía del autor" hidden>
+                <span id="preview-avatar-mark" class="avatar avatar--md" aria-hidden="true"></span>
                 <div>
                   <strong id="preview-author-name" class="d-block">Tu nombre</strong>
                   <p id="preview-author-bio" class="ayuda mb-0">Tu biografía pública.</p>

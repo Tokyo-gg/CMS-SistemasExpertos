@@ -1,5 +1,5 @@
 import mongoose from "mongoose";
-import { httpUrl } from "../utils/url.js";
+import { imageUrl, MAX_AVATAR_DATA_LENGTH } from "../utils/url.js";
 
 export const USER_ROLES = { AUTHOR: "author", ADMIN: "admin" };
 export const USER_STATUS = { ACTIVE: "active", INACTIVE: "inactive" };
@@ -45,7 +45,7 @@ const userSchema = new mongoose.Schema(
       default: USER_ROLES.AUTHOR,
     },
     bio: { type: String, trim: true, maxlength: 600, default: "" },
-    avatarUrl: { type: String, trim: true, maxlength: 2048, default: "", validate: httpUrl },
+    avatarUrl: { type: String, trim: true, default: "", validate: imageUrl(MAX_AVATAR_DATA_LENGTH) },
     status: {
       type: String,
       enum: Object.values(USER_STATUS),
