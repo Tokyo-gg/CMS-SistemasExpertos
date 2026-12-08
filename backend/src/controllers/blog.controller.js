@@ -10,6 +10,11 @@ export const createBlog = asyncHandler(async (req, res) => {
   });
 });
 
+export const listBlogs = asyncHandler(async (req, res) => {
+  const data = await blogService.listPublicBlogs(req.query);
+  res.status(200).json({ success: true, data });
+});
+
 export const getBlog = asyncHandler(async (req, res) => {
   const blog = await blogService.getPublicBlog(req.params.slug);
   res.status(200).json({ success: true, data: blog });

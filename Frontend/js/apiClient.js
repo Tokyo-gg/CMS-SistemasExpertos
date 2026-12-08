@@ -78,6 +78,31 @@ export function safeURL(value) {
   }
 }
 
+const COVER_BY_CATEGORY = {
+  tecnologia: 'assets/covers/tecnologia.jpg',
+  programacion: 'assets/covers/programacion.jpg',
+  diseno: 'assets/covers/diseno.jpg',
+  educacion: 'assets/covers/educacion.jpg',
+  'estilo-de-vida': 'assets/covers/estilo-de-vida.jpg'
+};
+
+const COVER_POOL = Object.values(COVER_BY_CATEGORY);
+
+export function defaultCoverUrl(post) {
+  const slug = post?.categoryId?.slug || '';
+  if (COVER_BY_CATEGORY[slug]) return COVER_BY_CATEGORY[slug];
+  const seed = String(post?.slug || post?.title || 'punto');
+  let hash = 0;
+  for (let i = 0; i < seed.length; i += 1) {
+    hash = (hash * 31 + seed.charCodeAt(i)) >>> 0;
+  }
+  return COVER_POOL[hash % COVER_POOL.length];
+}
+
+export function postCoverUrl(post) {
+  return safeURL(post?.coverUrl) || defaultCoverUrl(post);
+}
+
 export async function api(path, { method = 'GET', body, signal, ...rest } = {}) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 15000);

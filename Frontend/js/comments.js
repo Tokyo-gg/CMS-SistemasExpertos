@@ -6,6 +6,8 @@ import {
   idOf,
   escapeHTML as e,
   safeURL,
+  postCoverUrl,
+  defaultCoverUrl,
   date,
   readingStats,
   loading,
@@ -116,12 +118,21 @@ if (document.body.dataset.page === 'post') {
         tagsHost.replaceChildren();
       }
 
-      const url = safeURL(post.coverUrl);
+      const url = postCoverUrl(post);
+      const fallback = defaultCoverUrl(post);
       const cover = $('#article-cover');
       cover.hidden = !url;
       if (url) {
+        cover.dataset.fallbackApplied = '';
+        cover.onerror = () => {
+          if (!cover.dataset.fallbackApplied && cover.getAttribute('src') !== fallback) {
+            cover.dataset.fallbackApplied = '1';
+            cover.src = fallback;
+            return;
+          }
+          cover.hidden = true;
+        };
         cover.src = url;
-        cover.onerror = () => { cover.hidden = true; };
       }
 
       if (post.blogId?.slug) {

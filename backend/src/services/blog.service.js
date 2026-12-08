@@ -1,9 +1,84 @@
 import { Blog, BLOG_STATUS } from "../models/Blog.js";
-import { USER_STATUS } from "../models/User.js";
+import { User, USER_STATUS } from "../models/User.js";
+import { Post, POST_STATUS } from "../models/Post.js";
+import { Category, CATEGORY_STATUS } from "../models/Category.js";
 import { AppError } from "../utils/AppError.js";
 import { toSlug } from "../utils/slug.js";
 
 const ALLOWED_FIELDS = ["name", "description", "slug", "logoUrl", "coverUrl"];
+
+export async function listPublicBlogs({ limit = 6 } = {}) {
+  const l = Math.min(Math.max(parseInt(limit) || 6, 1), 24);
+  const [activeUsers, hiddenCats] = await Promise.all([
+    User.find({ status: USER_STATUS.ACTIVE }).distinct("_id"),
+    Category.find({ status: { $ne: CATEGORY_STATUS.ACTIVE } }).distinct("_id"),
+  ]);
+
+  const blogs = await Blog.find({
+    status: BLOG_STATUS.ACTIVE,
+    ownerId: { $in: activeUsers },
+  })
+    .populate({
+      path: "ownerId",
+      select: "name username bio avatarUrl",
+    })
+    .sort({ createdAt: -1 });
+
+  const blogIds = blogs.map((b) => b._id);
+  const counts = blogIds.length
+    ? await Post.aggregate([
+        {
+          $match: {
+            blogId: { $in: blogIds },
+            status: POST_STATUS.PUBLISHED,
+            categoryId: { $nin: hiddenCats },
+          },
+        },
+        {
+          $group: {
+            _id: "$blogId",
+            postsCount: { $sum: 1 },
+            latestPublishedAt: { $max: "$publishedAt" },
+          },
+        },
+      ])
+    : [];
+
+  const statsMap = new Map(counts.map((c) => [String(c._id), c]));
+
+  const serialized = blogs
+    .filter((b) => b.ownerId)
+    .map((b) => {
+      const owner = b.ownerId;
+      const stat = statsMap.get(String(b._id));
+      const item = b.toJSON();
+      delete item.ownerId;
+      return {
+        ...item,
+        postsCount: stat?.postsCount || 0,
+        latestPublishedAt: stat?.latestPublishedAt || null,
+        owner: {
+          _id: owner._id,
+          name: owner.name,
+          username: owner.username,
+          bio: owner.bio,
+          avatarUrl: owner.avatarUrl,
+        },
+      };
+    })
+    .sort((a, b) => {
+      if (b.postsCount !== a.postsCount) return b.postsCount - a.postsCount;
+      const tA = a.latestPublishedAt ? new Date(a.latestPublishedAt).getTime() : 0;
+      const tB = b.latestPublishedAt ? new Date(b.latestPublishedAt).getTime() : 0;
+      if (tB !== tA) return tB - tA;
+      return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
+    });
+
+  return {
+    items: serialized.slice(0, l),
+    total: serialized.length,
+  };
+}
 
 export async function createBlog(ownerId, data = {}) {
   if (await Blog.exists({ ownerId })) {

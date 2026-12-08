@@ -142,12 +142,51 @@ const PUBLIC_POPULATE = [
   },
 ];
 
+function estimateReadingMinutes(content = "") {
+  const words = String(content || "").trim().split(/\s+/).filter(Boolean).length;
+  return Math.max(1, Math.ceil(words / 200));
+}
+
+async function getEngagementMaps(postIds) {
+  if (!postIds.length) {
+    return { likesMap: new Map(), commentsMap: new Map() };
+  }
+  const [likes, comments] = await Promise.all([
+    Reaction.aggregate([
+      { $match: { postId: { $in: postIds } } },
+      { $group: { _id: "$postId", count: { $sum: 1 } } },
+    ]),
+    Comment.aggregate([
+      { $match: { postId: { $in: postIds }, status: COMMENT_STATUS.VISIBLE } },
+      { $group: { _id: "$postId", count: { $sum: 1 } } },
+    ]),
+  ]);
+  return {
+    likesMap: new Map(likes.map((r) => [String(r._id), r.count])),
+    commentsMap: new Map(comments.map((c) => [String(c._id), c.count])),
+  };
+}
+
+function serializePublicPost(doc, likesMap, commentsMap) {
+  const obj = doc.toJSON();
+  const readingMinutes = estimateReadingMinutes(obj.content);
+  delete obj.content;
+  const key = String(obj._id);
+  return {
+    ...obj,
+    readingMinutes,
+    likesCount: likesMap.get(key) || 0,
+    commentsCount: commentsMap.get(key) || 0,
+  };
+}
+
 export async function listPublicPosts(query = {}) {
   const q = param(query.q, "q");
   const category = param(query.category, "category");
   const tag = param(query.tag, "tag");
   const author = param(query.author, "author");
   const blogId = param(query.blogId, "blogId");
+  const sort = param(query.sort, "sort") || "recent";
   if (blogId && !mongoose.isValidObjectId(blogId))
     throw new AppError('El parámetro "blogId" no es válido', 400);
   const p = Math.max(parseInt(query.page) || 1, 1);
@@ -193,15 +232,58 @@ export async function listPublicPosts(query = {}) {
   if (tag) filter.tags = toSlug(tag);
   Object.assign(filter, textFilter(q, ["title", "excerpt"]));
 
-  const [items, total] = await Promise.all([
-    Post.find(filter)
-      .select("-content")
+  if (sort === "popular" || sort === "discussed") {
+    const candidates = await Post.find(filter)
+      .select("_id publishedAt")
       .sort({ publishedAt: -1, _id: -1 })
+      .lean();
+    const total = candidates.length;
+    if (!total) return empty;
+
+    const allIds = candidates.map((c) => c._id);
+    const { likesMap, commentsMap } = await getEngagementMaps(allIds);
+    const primaryMap = sort === "popular" ? likesMap : commentsMap;
+
+    candidates.sort((a, b) => {
+      const diff = (primaryMap.get(String(b._id)) || 0) - (primaryMap.get(String(a._id)) || 0);
+      if (diff !== 0) return diff;
+      const tA = a.publishedAt ? new Date(a.publishedAt).getTime() : 0;
+      const tB = b.publishedAt ? new Date(b.publishedAt).getTime() : 0;
+      return tB - tA;
+    });
+
+    const pageIds = candidates.slice((p - 1) * l, p * l).map((c) => c._id);
+    const docs = pageIds.length
+      ? await Post.find({ _id: { $in: pageIds } }).populate(PUBLIC_POPULATE)
+      : [];
+    const byId = new Map(docs.map((d) => [String(d._id), d]));
+    const items = pageIds
+      .map((id) => byId.get(String(id)))
+      .filter(Boolean)
+      .map((doc) => serializePublicPost(doc, likesMap, commentsMap));
+
+    return {
+      items,
+      pagination: { page: p, limit: l, total, totalPages: Math.ceil(total / l) },
+    };
+  }
+
+  const sortOrder =
+    sort === "oldest" || sort === "publishedAt"
+      ? { publishedAt: 1, _id: 1 }
+      : { publishedAt: -1, _id: -1 };
+
+  const [docs, total] = await Promise.all([
+    Post.find(filter)
+      .sort(sortOrder)
       .skip((p - 1) * l)
       .limit(l)
       .populate(PUBLIC_POPULATE),
     Post.countDocuments(filter),
   ]);
+
+  const { likesMap, commentsMap } = await getEngagementMaps(docs.map((d) => d._id));
+  const items = docs.map((doc) => serializePublicPost(doc, likesMap, commentsMap));
 
   return {
     items,

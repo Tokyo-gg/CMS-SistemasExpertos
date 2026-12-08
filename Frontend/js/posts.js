@@ -6,6 +6,9 @@ import {
   idOf,
   escapeHTML as e,
   safeURL,
+  postCoverUrl,
+  defaultCoverUrl,
+  monogram,
   date,
   readingStats,
   loading,
@@ -26,6 +29,40 @@ function postHref(p, privateView) {
     : 'post.html?slug=' + encodeURIComponent(p.slug);
 }
 
+function attachCoverFallbacks(root) {
+  root.querySelectorAll('img[data-fallback]').forEach(img => {
+    img.addEventListener('error', () => {
+      const fb = img.dataset.fallback;
+      if (fb && !img.dataset.fallbackApplied && img.getAttribute('src') !== fb) {
+        img.dataset.fallbackApplied = '1';
+        img.src = fb;
+        return;
+      }
+      img.closest('.post-entry__media, .featured-story__media')?.remove();
+    });
+  });
+}
+
+function renderEngagement(p) {
+  const parts = [];
+  if (p.readingMinutes) {
+    parts.push('<span class="post-stat tabular-nums">' + e(p.readingMinutes) + ' min</span>');
+  }
+  if (typeof p.likesCount === 'number') {
+    parts.push(
+      '<span class="post-stat tabular-nums" aria-label="' + e(p.likesCount) + ' me gusta">' +
+      '<i class="bi bi-heart" aria-hidden="true"></i>' + e(p.likesCount) + '</span>'
+    );
+  }
+  if (typeof p.commentsCount === 'number') {
+    parts.push(
+      '<span class="post-stat tabular-nums" aria-label="' + e(p.commentsCount) + ' comentarios">' +
+      '<i class="bi bi-chat" aria-hidden="true"></i>' + e(p.commentsCount) + '</span>'
+    );
+  }
+  return parts.length ? '<div class="post-entry__stats">' + parts.join('') + '</div>' : '';
+}
+
 export function cards(list, el, options = {}) {
   const privateView = typeof options === 'boolean' ? options : Boolean(options.privateView);
   const singleColumn = typeof options === 'object' ? Boolean(options.singleColumn) : false;
@@ -43,14 +80,15 @@ export function cards(list, el, options = {}) {
     '<div class="row g-4">' +
     list.map(p => {
       const href = postHref(p, privateView);
-      const img = safeURL(p.coverUrl);
+      const img = postCoverUrl(p);
+      const fallback = defaultCoverUrl(p);
       const authorName = p.authorId?.name || 'Autor';
       return (
         '<div class="' + colClass + '">' +
         '<article class="post-entry">' +
         (img
           ? '<a class="post-entry__media" href="' + href + '" aria-label="Leer ' + e(p.title || 'Sin título') + '">' +
-            '<img src="' + e(img) + '" alt="" loading="lazy">' +
+            '<img src="' + e(img) + '" data-fallback="' + e(fallback) + '" alt="" loading="lazy">' +
             '</a>'
           : '') +
         '<div class="post-entry__cat">' + e(p.categoryId?.name || 'Publicación') + '</div>' +
@@ -59,7 +97,7 @@ export function cards(list, el, options = {}) {
         '<div class="post-entry__meta">' +
         (privateView
           ? statusBadge(p.status) + '<span>' + e(date(p.updatedAt)) + '</span>'
-          : '<span class="post-entry__autor">' + e(authorName) + '</span><span aria-hidden="true">·</span><time>' + e(date(p.publishedAt)) + '</time>') +
+          : '<div class="post-entry__byline"><span class="post-entry__autor">' + e(authorName) + '</span><span aria-hidden="true">·</span><time>' + e(date(p.publishedAt)) + '</time></div>' + renderEngagement(p)) +
         '</div>' +
         '</article>' +
         '</div>'
@@ -67,11 +105,57 @@ export function cards(list, el, options = {}) {
     }).join('') +
     '</div>';
 
-  el.querySelectorAll('.post-entry__media img').forEach(img => {
-    img.addEventListener('error', () => {
-      img.closest('.post-entry__media')?.remove();
-    }, { once: true });
-  });
+  attachCoverFallbacks(el);
+}
+
+function renderFeatured(p, el, sort) {
+  if (!p) {
+    el.hidden = true;
+    el.replaceChildren();
+    return;
+  }
+
+  const href = postHref(p, false);
+  const img = postCoverUrl(p);
+  const fallback = defaultCoverUrl(p);
+  const authorName = p.authorId?.name || 'Autor';
+  const badgeText = sort === 'popular'
+    ? 'Más gustado'
+    : sort === 'discussed'
+      ? 'Más comentado'
+      : 'En portada';
+
+  el.innerHTML =
+    '<article class="featured-story">' +
+    '<div class="row g-0 align-items-stretch">' +
+    '<div class="col-12 col-lg-7">' +
+    '<a class="featured-story__media" href="' + href + '" aria-label="Leer ' + e(p.title || 'Sin título') + '">' +
+    '<img src="' + e(img) + '" data-fallback="' + e(fallback) + '" alt="">' +
+    '</a>' +
+    '</div>' +
+    '<div class="col-12 col-lg-5">' +
+    '<div class="featured-story__body">' +
+    '<div class="featured-story__kicker">' +
+    '<span class="featured-badge">' + e(badgeText) + '</span>' +
+    '<span class="post-entry__cat mb-0">' + e(p.categoryId?.name || 'Publicación') + '</span>' +
+    '</div>' +
+    '<h2 class="featured-story__titulo"><a href="' + href + '">' + e(p.title || 'Sin título') + '</a></h2>' +
+    (p.excerpt ? '<p class="featured-story__extracto">' + e(p.excerpt) + '</p>' : '') +
+    (p.blogId?.slug
+      ? '<a class="featured-story__blog" href="blog.html?slug=' + encodeURIComponent(p.blogId.slug) + '">' + e(p.blogId.name) + '</a>'
+      : '') +
+    '<div class="featured-story__footer">' +
+    '<div class="post-entry__byline"><span class="post-entry__autor">' + e(authorName) + '</span><span aria-hidden="true">·</span><time>' + e(date(p.publishedAt)) + '</time></div>' +
+    renderEngagement(p) +
+    '</div>' +
+    '<a class="enlace featured-story__cta" href="' + href + '">Leer artículo →</a>' +
+    '</div>' +
+    '</div>' +
+    '</div>' +
+    '</article>';
+
+  el.hidden = false;
+  attachCoverFallbacks(el);
 }
 
 export async function categories(select, selected = '', key = idOf) {
@@ -79,6 +163,7 @@ export async function categories(select, selected = '', key = idOf) {
   select.replaceChildren(new Option('Selecciona una categoría', ''));
   data.forEach(c => select.add(new Option(c.name, key(c))));
   select.value = selected;
+  return data;
 }
 
 const page = document.body.dataset.page;
@@ -88,11 +173,22 @@ if (page === 'index') {
   let revision = 0;
   const form = $('#filters');
   const results = $('#results');
+  const featured = $('#featured');
+  const chipsHost = $('#category-chips');
+  const statsHost = $('#community-stats');
+  const blogsHost = $('#blogs-grid');
   const params = new URLSearchParams(location.search);
+  const communityCounts = { posts: null, blogs: null, categories: null };
 
   for (const field of ['q', 'author', 'tag']) {
     if (params.get(field) && form.elements[field]) {
       form.elements[field].value = params.get(field);
+    }
+  }
+  if (params.get('sort') && form.elements.sort) {
+    const validSorts = ['recent', 'popular', 'discussed'];
+    if (validSorts.includes(params.get('sort'))) {
+      form.elements.sort.value = params.get('sort');
     }
   }
   if (params.get('author') || params.get('tag')) {
@@ -100,27 +196,175 @@ if (page === 'index') {
     if (more) more.open = true;
   }
 
+  function renderCommunityStats() {
+    if (!statsHost) return;
+    const parts = [];
+    if (typeof communityCounts.posts === 'number') {
+      parts.push(
+        '<span class="portada__stat"><strong class="tabular-nums">' + e(communityCounts.posts) + '</strong> ' +
+        (communityCounts.posts === 1 ? 'artículo' : 'artículos') + '</span>'
+      );
+    }
+    if (typeof communityCounts.blogs === 'number') {
+      parts.push(
+        '<span class="portada__stat"><strong class="tabular-nums">' + e(communityCounts.blogs) + '</strong> ' +
+        (communityCounts.blogs === 1 ? 'blog' : 'blogs') + '</span>'
+      );
+    }
+    if (typeof communityCounts.categories === 'number') {
+      parts.push(
+        '<span class="portada__stat"><strong class="tabular-nums">' + e(communityCounts.categories) + '</strong> ' +
+        (communityCounts.categories === 1 ? 'categoría' : 'categorías') + '</span>'
+      );
+    }
+    statsHost.innerHTML = parts.join('<span class="portada__stat-sep" aria-hidden="true">·</span>');
+  }
+
+  function syncCategoryChips() {
+    if (!chipsHost) return;
+    const active = form.elements.category.value;
+    chipsHost.querySelectorAll('[data-cat]').forEach(btn => {
+      const isSelected = btn.dataset.cat === active;
+      btn.classList.toggle('is-active', isSelected);
+      btn.setAttribute('aria-pressed', String(isSelected));
+    });
+  }
+
+  function renderCategoryChips(list) {
+    if (!chipsHost) return;
+    const active = form.elements.category.value;
+    chipsHost.innerHTML =
+      '<button type="button" class="filtro filtro--sm' + (!active ? ' is-active' : '') + '" data-cat="" aria-pressed="' + String(!active) + '">Todas</button>' +
+      list.map(c => {
+        const isSelected = active === c.slug;
+        return (
+          '<button type="button" class="filtro filtro--sm' + (isSelected ? ' is-active' : '') +
+          '" data-cat="' + e(c.slug) + '" aria-pressed="' + String(isSelected) + '">' +
+          e(c.name) + '</button>'
+        );
+      }).join('');
+  }
+
+  if (chipsHost) {
+    chipsHost.addEventListener('click', ev => {
+      const btn = ev.target.closest('[data-cat]');
+      if (!btn) return;
+      form.elements.category.value = btn.dataset.cat;
+      syncCategoryChips();
+      load(1);
+    });
+  }
+
   async function load(p = 1) {
     current = p;
     const v = ++revision;
 
     loading(results);
+    if (featured) {
+      featured.hidden = true;
+      featured.replaceChildren();
+    }
     $('#pagination').replaceChildren();
     const values = Object.fromEntries(new FormData(form));
+    const sort = values.sort || 'recent';
+    const hasFilters = Boolean(
+      (values.q && values.q.trim()) ||
+      values.category ||
+      (values.author && values.author.trim()) ||
+      (values.tag && values.tag.trim())
+    );
 
     try {
       const data = await api('/posts?' + query({
         ...values,
         page: p,
         limit: 9,
-        sort: '-publishedAt'
+        sort
       }));
       if (v !== revision) return;
 
-      cards(items(data), results, { privateView: false });
+      const list = items(data);
+      const total = payload(data)?.pagination?.total;
+      if (!hasFilters && typeof total === 'number') {
+        communityCounts.posts = total;
+        renderCommunityStats();
+      }
+
+      if (p === 1 && !hasFilters && list.length && featured) {
+        renderFeatured(list[0], featured, sort);
+        if (list.length > 1) {
+          cards(list.slice(1), results, { privateView: false });
+        } else {
+          results.replaceChildren();
+        }
+      } else {
+        if (featured) {
+          featured.hidden = true;
+          featured.replaceChildren();
+        }
+        cards(list, results, { privateView: false });
+      }
       pager($('#pagination'), data, p, load);
     } catch (err) {
       if (v === revision) failure(results, err, () => load(current));
+    }
+  }
+
+  async function loadCommunityBlogs() {
+    if (!blogsHost) return;
+    loading(blogsHost);
+    try {
+      const res = await api('/blogs?limit=6');
+      const data = payload(res);
+      const list = items(res);
+      communityCounts.blogs = typeof data?.total === 'number' ? data.total : list.length;
+      renderCommunityStats();
+
+      if (!list.length) {
+        empty(blogsHost, 'Todavía no hay blogs públicos registrados. Crea el tuyo para inaugurar la comunidad.');
+        return;
+      }
+
+      blogsHost.innerHTML =
+        '<div class="row g-4">' +
+        list.map(b => {
+          const href = 'blog.html?slug=' + encodeURIComponent(b.slug);
+          const logo = safeURL(b.logoUrl);
+          const count = b.postsCount || 0;
+          const countLabel = count === 1 ? '1 artículo' : count + ' artículos';
+          return (
+            '<div class="col-12 col-md-6 col-lg-4">' +
+            '<article class="blog-card">' +
+            '<div class="blog-card__head">' +
+            '<div class="blog-card__mark">' +
+            (logo
+              ? '<img src="' + e(logo) + '" alt="" loading="lazy" data-monogram="' + e(monogram(b.name)) + '">'
+              : '<span>' + e(monogram(b.name)) + '</span>') +
+            '</div>' +
+            '<div class="min-w-0">' +
+            '<h3 class="blog-card__titulo"><a href="' + href + '">' + e(b.name) + '</a></h3>' +
+            '<p class="blog-card__autor">Por ' + e(b.owner?.name || 'Autor') + '</p>' +
+            '</div>' +
+            '</div>' +
+            '<p class="blog-card__desc">' + e(b.description || 'Publicación independiente dentro de Punto.') + '</p>' +
+            '<div class="blog-card__footer">' +
+            '<span class="blog-card__count tabular-nums">' + e(countLabel) + '</span>' +
+            '<a class="enlace" href="' + href + '">Visitar blog →</a>' +
+            '</div>' +
+            '</article>' +
+            '</div>'
+          );
+        }).join('') +
+        '</div>';
+
+      blogsHost.querySelectorAll('.blog-card__mark img').forEach(img => {
+        img.addEventListener('error', () => {
+          const box = img.parentElement;
+          if (box) box.innerHTML = '<span>' + e(img.dataset.monogram || 'P') + '</span>';
+        }, { once: true });
+      });
+    } catch (err) {
+      failure(blogsHost, err, loadCommunityBlogs);
     }
   }
 
@@ -131,6 +375,15 @@ if (page === 'index') {
     typing = setTimeout(() => load(1), 300);
   });
 
+  form.elements.category.addEventListener('change', () => {
+    syncCategoryChips();
+    load(1);
+  });
+
+  if (form.elements.sort) {
+    form.elements.sort.addEventListener('change', () => load(1));
+  }
+
   form.onsubmit = ev => {
     ev.preventDefault();
     clearTimeout(typing);
@@ -140,14 +393,20 @@ if (page === 'index') {
   form.onreset = () => {
     clearTimeout(typing);
     history.replaceState(null, '', 'index.html');
-    setTimeout(() => load(1), 0);
+    setTimeout(() => {
+      syncCategoryChips();
+      load(1);
+    }, 0);
   };
 
   async function loadCategories() {
     const initialCategory = params.get('category') || '';
     try {
-      await categories(form.elements.category, initialCategory, c => c.slug);
+      const list = await categories(form.elements.category, initialCategory, c => c.slug);
       form.elements.category.options[0].textContent = 'Todas las categorías';
+      communityCounts.categories = list.length;
+      renderCommunityStats();
+      renderCategoryChips(list);
       $('#filter-status').replaceChildren();
       if (initialCategory) load(1);
     } catch (err) {
@@ -162,6 +421,7 @@ if (page === 'index') {
   }
 
   loadCategories();
+  loadCommunityBlogs();
   load(1);
 }
 

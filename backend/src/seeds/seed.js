@@ -81,6 +81,7 @@ const DEMO_POSTS = [
     content:
       "Cuando una aplicación inicia con pocos documentos, casi cualquier consulta parece instantánea. El problema aparece cuando las colecciones crecen y los listados públicos necesitan filtrar por estado y ordenar por fecha de publicación al mismo tiempo.\n\nDefinir un índice compuesto sobre estado y fecha reduce drásticamente el tiempo de respuesta y evita recorrer documentos que nunca serán visibles para el visitante. Antes de agregar un índice nuevo conviene revisar los patrones reales de lectura y validar con explain que el motor lo utiliza.\n\nEn una plataforma multiusuario también son fundamentales los índices únicos para correos, nombres de usuario y slugs, delegando la integridad directamente a la base de datos.",
     tags: ["mongodb", "indices", "backend"],
+    coverUrl: "/assets/covers/programacion.jpg",
     status: POST_STATUS.PUBLISHED,
     daysAgo: 6,
   },
@@ -93,6 +94,7 @@ const DEMO_POSTS = [
     content:
       "Diseñar una plataforma de lectura implica quitar todo lo que compite con el texto. Una medida cómoda cercana a los setenta caracteres por línea y un interlineado generoso hacen una diferencia inmediata frente a párrafos extendidos de borde a borde.\n\nEl modo oscuro no consiste en invertir colores de forma mecánica, sino en ajustar superficies, bordes y tonos de acento para conservar relaciones de contraste accesibles en ambos temas.\n\nCuando la jerarquía tipográfica está bien resuelta, el lector identifica de un vistazo el tema, el autor y la estructura del artículo sin necesidad de adornos innecesarios.",
     tags: ["diseno", "tipografia", "accesibilidad"],
+    coverUrl: "/assets/covers/diseno.jpg",
     status: POST_STATUS.PUBLISHED,
     daysAgo: 4,
   },
@@ -105,6 +107,7 @@ const DEMO_POSTS = [
     content:
       "Gran parte del estrés en los proyectos integradores surge de dejar la documentación y las pruebas para la última semana. Dividir el trabajo en entregas cortas permite detectar fallos de integración mucho antes de la defensa.\n\nDedicar diez minutos al final de cada sesión a escribir qué se construyó, qué quedó pendiente y cómo probarlo convierte los apuntes en una guía viva para todo el equipo.\n\nEscribir con claridad no solo ayuda a aprobar una evaluación: también obliga a comprender a fondo las decisiones técnicas detrás de cada módulo.",
     tags: ["educacion", "organizacion", "proyectos"],
+    coverUrl: "/assets/covers/educacion.jpg",
     status: POST_STATUS.PUBLISHED,
     daysAgo: 2,
   },
@@ -117,6 +120,7 @@ const DEMO_POSTS = [
     content:
       "En un sistema multiusuario existen al menos tres niveles de control: comprobar quién realiza la solicitud, verificar si su rol permite acceder a la ruta y confirmar que el recurso realmente le pertenece.\n\nSeparar estas verificaciones entre middlewares y servicios mantiene los controladores limpios y garantiza respuestas coherentes con códigos HTTP 401 y 403 ante cualquier intento no autorizado.\n\nAdemás, aplicar borrado lógico en lugar de eliminaciones físicas evita dejar comentarios o publicaciones huérfanas cuando un contenido es archivado o moderado.",
     tags: ["express", "seguridad", "api-rest"],
+    coverUrl: "/assets/covers/tecnologia.jpg",
     status: POST_STATUS.PUBLISHED,
     daysAgo: 1,
   },
@@ -129,6 +133,7 @@ const DEMO_POSTS = [
     content:
       "Borrador privado de Sofía para documentar la separación de responsabilidades en el servidor Express antes de publicarlo.",
     tags: ["nodejs", "arquitectura"],
+    coverUrl: "/assets/covers/programacion.jpg",
     status: POST_STATUS.DRAFT,
     daysAgo: null,
   },
@@ -141,6 +146,7 @@ const DEMO_POSTS = [
     content:
       "Este artículo se conserva archivado en la base de datos para comprobar que el contenido retirado no aparece en los listados públicos ni en búsquedas.",
     tags: ["archivo"],
+    coverUrl: "/assets/covers/estilo-de-vida.jpg",
     status: POST_STATUS.ARCHIVED,
     daysAgo: 15,
   },
@@ -281,10 +287,14 @@ async function seedPosts(categoriesMap, usersByUsername, blogsByUsername) {
         slug: item.slug,
         excerpt: item.excerpt,
         content: item.content,
+        coverUrl: item.coverUrl || "",
         tags: item.tags.map((t) => toSlug(t)).filter(Boolean),
         status: item.status,
         publishedAt,
       });
+    } else if (!post.coverUrl && item.coverUrl) {
+      post.coverUrl = item.coverUrl;
+      await post.save();
     }
     postsBySlug.set(item.slug, post);
   }

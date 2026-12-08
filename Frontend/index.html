@@ -57,12 +57,16 @@
 
     <section class="portada" aria-labelledby="masthead-title">
       <div class="row align-items-end gy-3">
-        <div class="col-12 col-lg-8">
+        <div class="col-12 col-lg-7">
           <h1 id="masthead-title" class="portada__titulo">Lecturas abiertas.</h1>
+          <p class="portada__texto mt-3">Artículos y notas publicadas por autores independientes en sus propios blogs.</p>
         </div>
-        <div class="col-12 col-md-8 col-lg-4 d-flex flex-column align-items-start gap-2">
-          <p class="portada__texto">Artículos y notas publicadas por autores independientes en sus propios blogs.</p>
-          <a class="enlace" href="editor.html">Escribir un artículo</a>
+        <div class="col-12 col-lg-5 d-flex flex-column align-items-start align-items-lg-end gap-3">
+          <div id="community-stats" class="portada__stats" aria-live="polite"></div>
+          <div class="d-flex flex-wrap align-items-center gap-3">
+            <a class="btn-guardar btn-sm" href="editor.html">Escribir un artículo</a>
+            <a class="enlace" href="#community-blogs">Ver blogs activos</a>
+          </div>
         </div>
       </div>
     </section>
@@ -82,9 +86,19 @@
               <option value="">Todas las categorías</option>
             </select>
           </div>
+          <div class="buscador-linea__sort">
+            <label for="sort" class="visually-hidden">Ordenar por</label>
+            <select id="sort" name="sort" class="form-select">
+              <option value="recent">Más recientes</option>
+              <option value="popular">Más gustados</option>
+              <option value="discussed">Más comentados</option>
+            </select>
+          </div>
           <button type="submit" class="btn-guardar">Buscar</button>
           <button type="reset" class="enlace">Limpiar</button>
         </div>
+
+        <div id="category-chips" class="category-chips" role="group" aria-label="Filtrar por categoría"></div>
 
         <details id="more-filters" class="filtros-extra">
           <summary>Más filtros por autor o etiqueta</summary>
@@ -103,8 +117,20 @@
         <div id="filter-status" aria-live="polite"></div>
       </form>
 
+      <div id="featured" class="featured-wrap" aria-live="polite" hidden></div>
       <div id="results" aria-live="polite"></div>
       <nav id="pagination" class="pagination-bar" aria-label="Páginas de resultados"></nav>
+    </section>
+
+    <section id="community-blogs" class="bloque" aria-labelledby="blogs-section-title">
+      <div class="bloque__cabecera">
+        <div>
+          <h2 id="blogs-section-title" class="bloque__titulo">Blogs activos</h2>
+          <p class="portada__texto mt-1">Espacios editoriales creados por autores de la comunidad.</p>
+        </div>
+        <a class="enlace" href="blog-settings.html">Configurar mi blog →</a>
+      </div>
+      <div id="blogs-grid" aria-live="polite"></div>
     </section>
   </main>
 
