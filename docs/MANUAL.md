@@ -16,7 +16,7 @@
 - Desde **Escritorio** (`dashboard.html`) o **Publicaciones** (`my-posts.html`), haz clic en **Escribir artículo** para abrir el editor (`editor.html`), donde cuentas con barra de formato Markdown ligero, pestaña de **Vista previa** en vivo y carga directa de imagen de portada.
 - Guarda avances con **Guardar borrador** (solo tú los ves) y publica cuando tengas título, categoría y al menos 50 caracteres con **Publicar artículo**.
 - Puedes despublicar desde el editor o archivar desde **Publicaciones** (con confirmación).
-- En los artículos publicados puedes dar **Me gusta**, comentar y ocultar comentarios en tus propios artículos.
+- En los artículos publicados puedes dar **Me gusta**, **Guardar** para leer después (disponible en tu **Escritorio**), **Seguir** blogs de otros autores (con pestaña **Siguiendo** en Explorar), comentar, **editar tus propios comentarios** y ocultar comentarios en tus artículos.
 
 ### 3. Administrador
 

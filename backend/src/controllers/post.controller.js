@@ -30,12 +30,15 @@ export const publishPost = asyncHandler(async (req, res) => {
 });
 
 export const listPublicPosts = asyncHandler(async (req, res) => {
-  const data = await postService.listPublicPosts(req.query);
+  const data = await postService.listPublicPosts(req.query, req.user?._id);
   res.status(200).json({ success: true, data });
 });
 
 export const getPublicPost = asyncHandler(async (req, res) => {
-  const post = await postService.getPublicPost(req.params.slug);
+  const post = await postService.getPublicPost(req.params.slug, {
+    userId: req.user?._id,
+    ip: req.ip,
+  });
   res.status(200).json({ success: true, data: { post } });
 });
 

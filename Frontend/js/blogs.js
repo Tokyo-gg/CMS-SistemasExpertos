@@ -12,9 +12,10 @@ import {
   loading,
   failure,
   submit,
+  notice,
   pager
 } from './apiClient.js';
-import { requireUser, setCurrentUser } from './auth.js';
+import { requireUser, setCurrentUser, ready, currentUser } from './auth.js';
 import { cards } from './posts.js';
 
 function bindOptionalImage(imgEl, rawUrl) {
@@ -209,6 +210,60 @@ if (document.body.dataset.page === 'blog-settings') {
 
 if (document.body.dataset.page === 'blog') {
   const slug = new URLSearchParams(location.search).get('slug');
+  let activeBlogId = null;
+  let isFollowing = false;
+
+  function renderFollowBar({ followersCount, following, canFollow }) {
+    const bar = $('#blog-follow-bar');
+    const countEl = $('#blog-followers-count');
+    const btn = $('#blog-follow-btn');
+    if (!bar || !countEl || !btn) return;
+    isFollowing = Boolean(following);
+    const total = followersCount || 0;
+    countEl.textContent = total === 1 ? '1 seguidor' : total + ' seguidores';
+    bar.hidden = false;
+
+    if (!canFollow) {
+      btn.hidden = true;
+      return;
+    }
+    btn.hidden = false;
+    btn.textContent = isFollowing ? 'Siguiendo' : 'Seguir blog';
+    btn.setAttribute('aria-pressed', String(isFollowing));
+    btn.classList.toggle('is-active', isFollowing);
+    btn.disabled = !currentUser();
+  }
+
+  async function initFollow(blog) {
+    const blogId = idOf(blog);
+    if (!blogId || activeBlogId === blogId) return;
+    activeBlogId = blogId;
+    await ready;
+    const isOwner = currentUser() && idOf(blog.owner) === idOf(currentUser());
+    try {
+      const status = payload(await api('/blogs/' + encodeURIComponent(blogId) + '/follow'));
+      renderFollowBar({ ...status, canFollow: !isOwner });
+    } catch {
+      renderFollowBar({ followersCount: blog.followersCount || 0, following: false, canFollow: false });
+    }
+
+    const btn = $('#blog-follow-btn');
+    if (btn) {
+      btn.onclick = async () => {
+        btn.disabled = true;
+        try {
+          const res = await api('/blogs/' + encodeURIComponent(blogId) + '/follow', {
+            method: isFollowing ? 'DELETE' : 'PUT'
+          });
+          renderFollowBar({ ...payload(res), canFollow: true });
+          notice($('#page-status'), isFollowing ? 'Ahora sigues este blog.' : 'Dejaste de seguir este blog.', 'success');
+        } catch (err) {
+          notice($('#page-status'), err.message);
+          btn.disabled = !currentUser();
+        }
+      };
+    }
+  }
 
   async function load(page = 1) {
     loading($('#blog-posts'));
@@ -227,6 +282,7 @@ if (document.body.dataset.page === 'blog') {
       bindOptionalImage($('#blog-cover'), blog.coverUrl);
       bindOptionalImage($('#blog-logo'), blog.logoUrl);
       renderMark($('#blog-avatar-mark'), blog.owner?.avatarUrl, blog.owner?.name || 'Autor');
+      initFollow(blog);
 
       const data = await api('/posts?blogId=' + encodeURIComponent(idOf(blog)) + '&page=' + page + '&limit=9');
       cards(items(data), $('#blog-posts'), { singleColumn: true });

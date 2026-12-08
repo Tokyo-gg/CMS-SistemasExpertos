@@ -2,6 +2,7 @@ import { Blog, BLOG_STATUS } from "../models/Blog.js";
 import { User, USER_STATUS } from "../models/User.js";
 import { Post, POST_STATUS } from "../models/Post.js";
 import { Category, CATEGORY_STATUS } from "../models/Category.js";
+import { Follow } from "../models/Follow.js";
 import { AppError } from "../utils/AppError.js";
 import { toSlug } from "../utils/slug.js";
 
@@ -25,26 +26,33 @@ export async function listPublicBlogs({ limit = 6 } = {}) {
     .sort({ createdAt: -1 });
 
   const blogIds = blogs.map((b) => b._id);
-  const counts = blogIds.length
-    ? await Post.aggregate([
-        {
-          $match: {
-            blogId: { $in: blogIds },
-            status: POST_STATUS.PUBLISHED,
-            categoryId: { $nin: hiddenCats },
+  const [counts, followCounts] = blogIds.length
+    ? await Promise.all([
+        Post.aggregate([
+          {
+            $match: {
+              blogId: { $in: blogIds },
+              status: POST_STATUS.PUBLISHED,
+              categoryId: { $nin: hiddenCats },
+            },
           },
-        },
-        {
-          $group: {
-            _id: "$blogId",
-            postsCount: { $sum: 1 },
-            latestPublishedAt: { $max: "$publishedAt" },
+          {
+            $group: {
+              _id: "$blogId",
+              postsCount: { $sum: 1 },
+              latestPublishedAt: { $max: "$publishedAt" },
+            },
           },
-        },
+        ]),
+        Follow.aggregate([
+          { $match: { blogId: { $in: blogIds }, followerId: { $in: activeUsers } } },
+          { $group: { _id: "$blogId", followersCount: { $sum: 1 } } },
+        ]),
       ])
-    : [];
+    : [[], []];
 
   const statsMap = new Map(counts.map((c) => [String(c._id), c]));
+  const followMap = new Map(followCounts.map((f) => [String(f._id), f.followersCount]));
 
   const serialized = blogs
     .filter((b) => b.ownerId)
@@ -56,6 +64,7 @@ export async function listPublicBlogs({ limit = 6 } = {}) {
       return {
         ...item,
         postsCount: stat?.postsCount || 0,
+        followersCount: followMap.get(String(b._id)) || 0,
         latestPublishedAt: stat?.latestPublishedAt || null,
         owner: {
           _id: owner._id,
@@ -117,11 +126,15 @@ export async function getPublicBlog(slug) {
 
   if (!blog || !blog.ownerId) throw new AppError("Blog no encontrado", 404);
   const owner = blog.ownerId;
+  const inactiveUsers = await User.find({ status: { $ne: USER_STATUS.ACTIVE } }).distinct("_id");
+  const followersCount = await Follow.countDocuments({ blogId: blog._id, followerId: { $nin: inactiveUsers } });
   const result = blog.toJSON();
   delete result.ownerId;
+  result.followersCount = followersCount;
   result.owner = {
     _id: owner._id,
     name: owner.name,
+    username: owner.username,
     bio: owner.bio,
     avatarUrl: owner.avatarUrl,
   };

@@ -59,12 +59,18 @@
       <section class="blog-header" aria-labelledby="blog-title">
         <img id="blog-cover" class="blog-header__cover" alt="" hidden>
 
-        <div class="blog-header__brand">
-          <img id="blog-logo" class="blog-logo" alt="Logotipo del blog" hidden>
-          <h1 id="blog-title" class="portada__titulo portada__titulo--sm">Blog del autor</h1>
+        <div class="blog-header__top">
+          <div class="blog-header__brand mb-0">
+            <img id="blog-logo" class="blog-logo" alt="Logotipo del blog" hidden>
+            <h1 id="blog-title" class="portada__titulo portada__titulo--sm">Blog del autor</h1>
+          </div>
+          <div id="blog-follow-bar" class="blog-follow-bar" hidden>
+            <span id="blog-followers-count" class="footer-note tabular-nums">0 seguidores</span>
+            <button id="blog-follow-btn" type="button" class="filtro filtro--sm" aria-pressed="false" hidden>Seguir blog</button>
+          </div>
         </div>
 
-        <p id="blog-description" class="portada__texto"></p>
+        <p id="blog-description" class="portada__texto mt-3"></p>
 
         <div class="author-strip">
           <span id="blog-avatar-mark" class="avatar avatar--lg" aria-hidden="true"></span>

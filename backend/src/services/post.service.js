@@ -2,6 +2,7 @@ import crypto from "crypto";
 import mongoose from "mongoose";
 import { Comment, COMMENT_STATUS } from "../models/Comment.js";
 import { Reaction } from "../models/Reaction.js";
+import { Follow } from "../models/Follow.js";
 import { textFilter } from "../utils/search.js";
 import { Post, POST_STATUS } from "../models/Post.js";
 import { Blog, BLOG_STATUS } from "../models/Blog.js";
@@ -124,7 +125,7 @@ const param = (v, name) => {
   return v.trim();
 };
 
-const PUBLIC_POPULATE = [
+export const PUBLIC_POPULATE = [
   {
     path: "authorId",
     select: "name username bio avatarUrl",
@@ -147,7 +148,7 @@ function estimateReadingMinutes(content = "") {
   return Math.max(1, Math.ceil(words / 200));
 }
 
-async function getEngagementMaps(postIds) {
+export async function getEngagementMaps(postIds) {
   if (!postIds.length) {
     return { likesMap: new Map(), commentsMap: new Map() };
   }
@@ -167,26 +168,28 @@ async function getEngagementMaps(postIds) {
   };
 }
 
-function serializePublicPost(doc, likesMap, commentsMap) {
+export function serializePublicPost(doc, likesMap, commentsMap) {
   const obj = doc.toJSON();
   const readingMinutes = estimateReadingMinutes(obj.content);
   delete obj.content;
   const key = String(obj._id);
   return {
     ...obj,
+    viewsCount: obj.viewsCount || 0,
     readingMinutes,
     likesCount: likesMap.get(key) || 0,
     commentsCount: commentsMap.get(key) || 0,
   };
 }
 
-export async function listPublicPosts(query = {}) {
+export async function listPublicPosts(query = {}, viewerId = null) {
   const q = param(query.q, "q");
   const category = param(query.category, "category");
   const tag = param(query.tag, "tag");
   const author = param(query.author, "author");
   const blogId = param(query.blogId, "blogId");
   const sort = param(query.sort, "sort") || "recent";
+  const followingOnly = param(query.following, "following") === "true";
   if (blogId && !mongoose.isValidObjectId(blogId))
     throw new AppError('El parámetro "blogId" no es válido', 400);
   const p = Math.max(parseInt(query.page) || 1, 1);
@@ -205,6 +208,12 @@ export async function listPublicPosts(query = {}) {
     Category.find({ status: { $ne: CATEGORY_STATUS.ACTIVE } }).distinct("_id"),
   ]);
   filter.blogId = { $nin: hiddenBlogs };
+  if (followingOnly) {
+    if (!viewerId) return empty;
+    const followedBlogs = await Follow.find({ followerId: viewerId }).distinct("blogId");
+    if (!followedBlogs.length) return empty;
+    filter.blogId.$in = followedBlogs;
+  }
   if (blogId) filter.blogId.$eq = new mongoose.Types.ObjectId(blogId);
 
   if (category) {
@@ -269,9 +278,11 @@ export async function listPublicPosts(query = {}) {
   }
 
   const sortOrder =
-    sort === "oldest" || sort === "publishedAt"
-      ? { publishedAt: 1, _id: 1 }
-      : { publishedAt: -1, _id: -1 };
+    sort === "views"
+      ? { viewsCount: -1, publishedAt: -1, _id: -1 }
+      : sort === "oldest" || sort === "publishedAt"
+        ? { publishedAt: 1, _id: 1 }
+        : { publishedAt: -1, _id: -1 };
 
   const [docs, total] = await Promise.all([
     Post.find(filter)
@@ -291,7 +302,25 @@ export async function listPublicPosts(query = {}) {
   };
 }
 
-export async function getPublicPost(slug) {
+const VIEW_WINDOW_MS = 30 * 60 * 1000;
+const recentViews = new Map();
+
+function shouldCountView(postId, viewerKey) {
+  if (!viewerKey) return true;
+  const now = Date.now();
+  if (recentViews.size > 5000) {
+    for (const [k, exp] of recentViews) {
+      if (exp <= now) recentViews.delete(k);
+    }
+  }
+  const key = `${postId}:${viewerKey}`;
+  const exp = recentViews.get(key);
+  if (exp && exp > now) return false;
+  recentViews.set(key, now + VIEW_WINDOW_MS);
+  return true;
+}
+
+export async function getPublicPost(slug, viewer = {}) {
   const post = await Post.findOne({
     slug: toSlug(slug),
     status: POST_STATUS.PUBLISHED,
@@ -300,7 +329,23 @@ export async function getPublicPost(slug) {
   if (!post || !post.authorId || !post.blogId || !post.categoryId) {
     throw new AppError("Publicación no encontrada", 404);
   }
-  return post;
+
+  const isAuthor = viewer.userId && post.authorId._id.equals(viewer.userId);
+  const viewerKey = viewer.userId ? `u:${viewer.userId}` : (viewer.ip ? `ip:${viewer.ip}` : "");
+  const countIt = !isAuthor && shouldCountView(String(post._id), viewerKey);
+  const result = post.toJSON();
+
+  if (countIt) {
+    await Post.updateOne(
+      { _id: post._id },
+      { $inc: { viewsCount: 1 } },
+      { timestamps: false },
+    );
+    result.viewsCount = (result.viewsCount || 0) + 1;
+  } else {
+    result.viewsCount = result.viewsCount || 0;
+  }
+  return result;
 }
 
 async function findOwnedPost(postId, userId) {
@@ -372,17 +417,19 @@ export async function archivePost(postId, userId) {
 }
 
 export async function getMyStats(userId) {
-  const posts = await Post.find({ authorId: userId }).select("status");
+  const posts = await Post.find({ authorId: userId }).select("status viewsCount");
   const ids = posts.map((p) => p._id);
   const [comments, reactions] = await Promise.all([
     Comment.countDocuments({ postId: { $in: ids }, status: COMMENT_STATUS.VISIBLE }),
     Reaction.countDocuments({ postId: { $in: ids } }),
   ]);
+  const views = posts.reduce((sum, p) => sum + (p.viewsCount || 0), 0);
   return {
     posts: posts.filter((p) => p.status !== POST_STATUS.ARCHIVED).length,
     drafts: posts.filter((p) => p.status === POST_STATUS.DRAFT).length,
     comments,
     reactions,
+    views,
   };
 }
 

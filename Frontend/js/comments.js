@@ -45,22 +45,27 @@ if (document.body.dataset.page === 'post') {
       } else {
         $('#comments-list').innerHTML = list.map(c => {
           const authorName = c.authorId?.name || 'Usuario';
+          const isMine = currentUser() && idOf(c.authorId) === idOf(currentUser());
           const canModerate = currentUser() && (
             currentUser().role === 'admin' ||
             [idOf(post.authorId), idOf(c.authorId)].includes(idOf(currentUser()))
           );
+          const isEdited = c.updatedAt && c.createdAt && (Date.parse(c.updatedAt) - Date.parse(c.createdAt) > 1500);
           return (
-            '<article class="comment-item">' +
+            '<article class="comment-item" data-comment-id="' + e(idOf(c)) + '">' +
             '<div class="comment-head">' +
             '<div class="comment-author">' +
             avatarMarkup(c.authorId || authorName, 'sm') +
             '<strong>' + e(authorName) + '</strong>' +
             '</div>' +
-            '<time class="footer-note">' + e(date(c.createdAt)) + '</time>' +
+            '<time class="footer-note"' + (isEdited ? ' title="Editado el ' + e(date(c.updatedAt)) + '"' : '') + '>' + e(date(c.createdAt)) + (isEdited ? ' · editado' : '') + '</time>' +
             '</div>' +
             '<p class="comment-body preserve">' + e(c.body) + '</p>' +
-            (canModerate
-              ? '<button type="button" class="enlace enlace--peligro" data-moderate="' + e(idOf(c)) + '">Ocultar comentario</button>'
+            ((isMine || canModerate)
+              ? '<div class="comment-actions">' +
+                (isMine ? '<button type="button" class="enlace" data-edit="' + e(idOf(c)) + '">Editar</button>' : '') +
+                (canModerate ? '<button type="button" class="enlace enlace--peligro" data-moderate="' + e(idOf(c)) + '">Ocultar comentario</button>' : '') +
+                '</div>'
               : '') +
             '</article>'
           );
@@ -75,7 +80,10 @@ if (document.body.dataset.page === 'post') {
   }
 
   const reactionsPath = () => '/posts/' + encodeURIComponent(idOf(post)) + '/reactions';
+  const bookmarkPath = () => '/posts/' + encodeURIComponent(idOf(post)) + '/bookmark';
   let liked = false;
+  let saved = false;
+  let followingBlog = false;
 
   function showReactions({ counts, mine = [] }) {
     liked = mine.includes('like');
@@ -86,6 +94,27 @@ if (document.body.dataset.page === 'post') {
       '<span>' + (liked ? 'Te gusta' : 'Me gusta') + ' · ' + e(total) + '</span>';
     btn.setAttribute('aria-pressed', String(liked));
     btn.disabled = !currentUser();
+  }
+
+  function showBookmark(isSaved) {
+    saved = Boolean(isSaved);
+    const btn = $('#bookmark-post');
+    if (!btn) return;
+    btn.innerHTML =
+      '<i class="bi ' + (saved ? 'bi-bookmark-fill' : 'bi-bookmark') + '" aria-hidden="true"></i>' +
+      '<span>' + (saved ? 'Guardado' : 'Guardar') + '</span>';
+    btn.setAttribute('aria-pressed', String(saved));
+    btn.classList.toggle('is-active', saved);
+    btn.disabled = !currentUser();
+  }
+
+  async function loadBookmark() {
+    try {
+      const data = payload(await api(bookmarkPath()));
+      showBookmark(data?.saved);
+    } catch {
+      showBookmark(false);
+    }
   }
 
   async function reactions() {
@@ -132,6 +161,7 @@ if (document.body.dataset.page === 'post') {
     const blog = p.blogId;
     const authorName = author.name || 'Autor';
     const bio = author.bio || 'Autor independiente en Punto.';
+    const isOwnBlog = currentUser() && idOf(author) === idOf(currentUser());
     card.innerHTML =
       '<div class="author-card__inner">' +
       avatarMarkup(author, 'lg') +
@@ -141,12 +171,48 @@ if (document.body.dataset.page === 'post') {
       (author.username ? '<p class="author-card__handle">@' + e(author.username) + '</p>' : '') +
       '<p class="author-card__bio">' + e(bio) + '</p>' +
       '</div>' +
-      (blog?.slug
-        ? '<a class="filtro filtro--sm author-card__btn" href="blog.html?slug=' + encodeURIComponent(blog.slug) + '">Visitar ' + e(blog.name || 'blog') + ' →</a>'
+      '<div class="author-card__actions">' +
+      (blog && idOf(blog) && !isOwnBlog
+        ? '<button type="button" id="author-follow-btn" class="filtro filtro--sm" aria-pressed="false" disabled>Seguir blog</button>'
         : '') +
+      (blog?.slug
+        ? '<a class="enlace" href="blog.html?slug=' + encodeURIComponent(blog.slug) + '">Visitar ' + e(blog.name || 'blog') + ' →</a>'
+        : '') +
+      '</div>' +
       '</div>';
     card.hidden = false;
     attachAvatarFallbacks(card);
+
+    const followBtn = $('#author-follow-btn', card);
+    if (followBtn && blog && idOf(blog)) {
+      const blogId = idOf(blog);
+      const paintFollow = ({ following, followersCount }) => {
+        followingBlog = Boolean(following);
+        const countText = typeof followersCount === 'number' ? ' · ' + followersCount : '';
+        followBtn.textContent = (followingBlog ? 'Siguiendo' : 'Seguir blog') + countText;
+        followBtn.setAttribute('aria-pressed', String(followingBlog));
+        followBtn.classList.toggle('is-active', followingBlog);
+        followBtn.disabled = !currentUser();
+      };
+
+      api('/blogs/' + encodeURIComponent(blogId) + '/follow')
+        .then(res => paintFollow(payload(res)))
+        .catch(() => { followBtn.hidden = true; });
+
+      followBtn.onclick = async () => {
+        followBtn.disabled = true;
+        try {
+          const res = await api('/blogs/' + encodeURIComponent(blogId) + '/follow', {
+            method: followingBlog ? 'DELETE' : 'PUT'
+          });
+          paintFollow(payload(res));
+          notice($('#interaction-status'), followingBlog ? 'Ahora sigues este blog.' : 'Dejaste de seguir este blog.', 'success');
+        } catch (err) {
+          notice($('#interaction-status'), err.message);
+          followBtn.disabled = !currentUser();
+        }
+      };
+    }
   }
 
   async function loadRelated(p) {
@@ -251,7 +317,9 @@ if (document.body.dataset.page === 'post') {
         avatarHost.innerHTML = avatarMarkup(post.authorId || authorName, 'sm');
         attachAvatarFallbacks(avatarHost);
       }
-      $('#article-meta').textContent = `${authorName} · ${date(post.publishedAt)} · ${minutes} min de lectura`;
+      const views = post.viewsCount || 0;
+      const viewsText = views === 1 ? '1 lectura' : views + ' lecturas';
+      $('#article-meta').textContent = `${authorName} · ${date(post.publishedAt)} · ${minutes} min de lectura · ${viewsText}`;
       $('#article-category').textContent = post.categoryId?.name || 'Publicación';
       $('#article-content').innerHTML = renderMarkdown(post.content || '');
 
@@ -298,6 +366,7 @@ if (document.body.dataset.page === 'post') {
       renderAuthorCard(post);
       updateReadingProgress();
       reactions();
+      loadBookmark();
       comments(1);
       loadRelated(post);
     } catch (err) {
@@ -335,6 +404,21 @@ if (document.body.dataset.page === 'post') {
     };
   }
 
+  const bookmarkBtn = $('#bookmark-post');
+  if (bookmarkBtn) {
+    bookmarkBtn.onclick = async () => {
+      bookmarkBtn.disabled = true;
+      try {
+        const res = await api(bookmarkPath(), { method: saved ? 'DELETE' : 'PUT' });
+        showBookmark(payload(res)?.saved);
+        notice($('#interaction-status'), saved ? 'Artículo guardado en tu escritorio.' : 'Artículo quitado de guardados.', 'success');
+      } catch (err) {
+        notice($('#interaction-status'), err.message);
+        bookmarkBtn.disabled = !currentUser();
+      }
+    };
+  }
+
   $('#like').onclick = async () => {
     const b = $('#like');
     b.disabled = true;
@@ -365,6 +449,69 @@ if (document.body.dataset.page === 'post') {
   };
 
   $('#comments-list').onclick = async ev => {
+    const editBtn = ev.target.closest('[data-edit]');
+    if (editBtn) {
+      const item = editBtn.closest('.comment-item');
+      const bodyEl = item?.querySelector('.comment-body');
+      if (!item || !bodyEl || item.querySelector('.comment-edit-form')) return;
+      const original = bodyEl.textContent || '';
+      const commentId = editBtn.dataset.edit;
+      const actionsEl = item.querySelector('.comment-actions');
+      if (actionsEl) actionsEl.hidden = true;
+      bodyEl.hidden = true;
+
+      const editForm = document.createElement('form');
+      editForm.className = 'comment-edit-form';
+      editForm.innerHTML =
+        '<label class="visually-hidden" for="edit-c-' + e(commentId) + '">Editar comentario</label>' +
+        '<textarea id="edit-c-' + e(commentId) + '" class="form-control" rows="3" required maxlength="1000"></textarea>' +
+        '<div class="comment-actions mt-2">' +
+        '<button type="submit" class="btn-guardar btn-sm">Guardar cambios</button>' +
+        '<button type="button" class="filtro filtro--sm" data-cancel-edit>Cancelar</button>' +
+        '</div>';
+      const ta = editForm.querySelector('textarea');
+      ta.value = original;
+      item.append(editForm);
+      ta.focus();
+
+      const closeEdit = () => {
+        editForm.remove();
+        bodyEl.hidden = false;
+        if (actionsEl) actionsEl.hidden = false;
+      };
+
+      editForm.querySelector('[data-cancel-edit]').onclick = closeEdit;
+      ta.addEventListener('keydown', keyEv => {
+        if (keyEv.key === 'Escape') {
+          keyEv.preventDefault();
+          closeEdit();
+        } else if ((keyEv.ctrlKey || keyEv.metaKey) && keyEv.key === 'Enter') {
+          keyEv.preventDefault();
+          editForm.requestSubmit();
+        }
+      });
+
+      editForm.onsubmit = async submitEv => {
+        submitEv.preventDefault();
+        const nextBody = ta.value.trim();
+        if (!nextBody) return;
+        const saveBtn = editForm.querySelector('button[type="submit"]');
+        saveBtn.disabled = true;
+        try {
+          await api('/comments/' + encodeURIComponent(commentId), {
+            method: 'PUT',
+            body: { body: nextBody }
+          });
+          notice($('#interaction-status'), 'Comentario actualizado.', 'success');
+          await comments(current);
+        } catch (err) {
+          notice($('#interaction-status'), err.message);
+          saveBtn.disabled = false;
+        }
+      };
+      return;
+    }
+
     const b = ev.target.closest('[data-moderate]');
     if (!b || !await confirmAction('Ocultar comentario', 'El comentario dejará de mostrarse públicamente.')) return;
 
@@ -380,6 +527,10 @@ if (document.body.dataset.page === 'post') {
 
   document.addEventListener('session-expired', () => {
     $('#like').disabled = true;
+    const bm = $('#bookmark-post');
+    if (bm) bm.disabled = true;
+    const af = $('#author-follow-btn');
+    if (af) af.disabled = true;
     $('#comment-form').hidden = true;
     $('#comment-login').hidden = false;
   });

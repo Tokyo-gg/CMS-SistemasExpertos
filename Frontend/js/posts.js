@@ -52,6 +52,12 @@ function renderEngagement(p) {
   if (p.readingMinutes) {
     parts.push('<span class="post-stat tabular-nums">' + e(p.readingMinutes) + ' min</span>');
   }
+  if (typeof p.viewsCount === 'number' && p.viewsCount > 0) {
+    parts.push(
+      '<span class="post-stat tabular-nums" aria-label="' + e(p.viewsCount) + ' lecturas">' +
+      '<i class="bi bi-eye" aria-hidden="true"></i>' + e(p.viewsCount) + '</span>'
+    );
+  }
   if (typeof p.likesCount === 'number') {
     parts.push(
       '<span class="post-stat tabular-nums" aria-label="' + e(p.likesCount) + ' me gusta">' +
@@ -128,7 +134,9 @@ function renderFeatured(p, el, sort) {
     ? 'Más gustado'
     : sort === 'discussed'
       ? 'Más comentado'
-      : 'En portada';
+      : sort === 'views'
+        ? 'Más leído'
+        : 'En portada';
 
   el.innerHTML =
     '<article class="featured-story">' +
@@ -183,6 +191,8 @@ if (page === 'index') {
   const chipsHost = $('#category-chips');
   const statsHost = $('#community-stats');
   const blogsHost = $('#blogs-grid');
+  const feedTabs = $('#feed-tabs');
+  let activeFeed = 'all';
   const params = new URLSearchParams(location.search);
   const communityCounts = { posts: null, blogs: null, categories: null };
 
@@ -192,7 +202,7 @@ if (page === 'index') {
     }
   }
   if (params.get('sort') && form.elements.sort) {
-    const validSorts = ['recent', 'popular', 'discussed'];
+    const validSorts = ['recent', 'popular', 'discussed', 'views'];
     if (validSorts.includes(params.get('sort'))) {
       form.elements.sort.value = params.get('sort');
     }
@@ -203,6 +213,9 @@ if (page === 'index') {
   }
 
   ready.then(user => {
+    if (user && feedTabs) {
+      feedTabs.hidden = false;
+    }
     const link = $('#cta-link');
     if (!user || !link) return;
     const admin = user.role === 'admin';
@@ -213,6 +226,20 @@ if (page === 'index') {
     link.textContent = admin ? 'Ir a administración' : 'Ir a mi escritorio';
     link.href = admin ? 'admin.html' : 'dashboard.html';
   });
+
+  if (feedTabs) {
+    feedTabs.addEventListener('click', ev => {
+      const btn = ev.target.closest('[data-feed]');
+      if (!btn || btn.dataset.feed === activeFeed) return;
+      activeFeed = btn.dataset.feed;
+      feedTabs.querySelectorAll('[data-feed]').forEach(tab => {
+        const selected = tab.dataset.feed === activeFeed;
+        tab.classList.toggle('is-active', selected);
+        tab.setAttribute('aria-selected', String(selected));
+      });
+      load(1);
+    });
+  }
 
   function renderCommunityStats() {
     if (!statsHost) return;
@@ -295,6 +322,7 @@ if (page === 'index') {
     try {
       const data = await api('/posts?' + query({
         ...values,
+        following: activeFeed === 'following' ? 'true' : '',
         page: p,
         limit: 9,
         sort
@@ -303,12 +331,18 @@ if (page === 'index') {
 
       const list = items(data);
       const total = payload(data)?.pagination?.total;
-      if (!hasFilters && typeof total === 'number') {
+      if (!hasFilters && activeFeed === 'all' && typeof total === 'number') {
         communityCounts.posts = total;
         renderCommunityStats();
       }
 
-      if (p === 1 && !hasFilters && list.length && featured) {
+      if (activeFeed === 'following' && !hasFilters && !list.length) {
+        if (featured) {
+          featured.hidden = true;
+          featured.replaceChildren();
+        }
+        empty(results, 'Aún no sigues blogs con publicaciones. Explora la comunidad y sigue los blogs que te interesen.');
+      } else if (p === 1 && !hasFilters && activeFeed === 'all' && list.length && featured) {
         renderFeatured(list[0], featured, sort);
         if (list.length > 1) {
           cards(list.slice(1), results, { privateView: false });
@@ -350,6 +384,8 @@ if (page === 'index') {
           const logo = safeImageURL(b.logoUrl);
           const count = b.postsCount || 0;
           const countLabel = count === 1 ? '1 artículo' : count + ' artículos';
+          const followers = b.followersCount || 0;
+          const followersLabel = followers === 1 ? '1 seguidor' : followers + ' seguidores';
           return (
             '<div class="col-12 col-md-6 col-lg-4">' +
             '<article class="blog-card">' +
@@ -366,7 +402,7 @@ if (page === 'index') {
             '</div>' +
             '<p class="blog-card__desc">' + e(b.description || 'Publicación independiente dentro de Punto.') + '</p>' +
             '<div class="blog-card__footer">' +
-            '<span class="blog-card__count tabular-nums">' + e(countLabel) + '</span>' +
+            '<span class="blog-card__count tabular-nums">' + e(countLabel) + ' · ' + e(followersLabel) + '</span>' +
             '<a class="enlace" href="' + href + '">Visitar blog →</a>' +
             '</div>' +
             '</article>' +
@@ -453,10 +489,11 @@ if (page === 'dashboard') {
       try {
         const d = payload(await api('/me/stats'));
         $('#metrics').innerHTML =
-          '<div class="kpi-strip">' +
+          '<div class="kpi-strip kpi-strip-5">' +
           [
             ['Publicaciones', d.posts],
             ['Borradores', d.drafts],
+            ['Lecturas', d.views],
             ['Comentarios', d.comments],
             ['Me gusta', d.reactions]
           ].map(([label, n]) =>
@@ -498,7 +535,60 @@ if (page === 'dashboard') {
       }
     }
 
-    await Promise.allSettled([loadMetrics(), loadRecent()]);
+    async function loadSaved() {
+      const host = $('#saved-posts');
+      if (!host) return;
+      loading(host);
+      try {
+        const list = items(await api('/me/bookmarks?limit=6'));
+        if (!list.length) {
+          empty(host, 'Todavía no has guardado artículos. Usa el botón Guardar en cualquier lectura para tenerla aquí.');
+          return;
+        }
+        host.innerHTML =
+          '<ul class="recent-list">' +
+          list.map(p =>
+            '<li class="recent-list__item">' +
+            '<div class="min-w-0">' +
+            '<a class="recent-list__title" href="post.html?slug=' + encodeURIComponent(p.slug) + '">' +
+            e(p.title || 'Sin título') +
+            '</a>' +
+            '<div class="saved-item__sub">' +
+            e(p.categoryId?.name || 'Publicación') +
+            ' · ' + e(p.authorId?.name || 'Autor') +
+            (p.readingMinutes ? ' · ' + e(p.readingMinutes) + ' min' : '') +
+            '</div>' +
+            '</div>' +
+            '<div class="recent-list__meta">' +
+            '<a class="filtro filtro--sm" href="post.html?slug=' + encodeURIComponent(p.slug) + '">Leer</a>' +
+            '<button type="button" class="enlace enlace--peligro" data-unsave="' + e(idOf(p)) + '">Quitar</button>' +
+            '</div>' +
+            '</li>'
+          ).join('') +
+          '</ul>';
+      } catch (err) {
+        failure(host, err, loadSaved);
+      }
+    }
+
+    const savedHost = $('#saved-posts');
+    if (savedHost) {
+      savedHost.addEventListener('click', async ev => {
+        const btn = ev.target.closest('[data-unsave]');
+        if (!btn) return;
+        btn.disabled = true;
+        try {
+          await api('/posts/' + encodeURIComponent(btn.dataset.unsave) + '/bookmark', { method: 'DELETE' });
+          notice($('#page-status'), 'Artículo quitado de guardados.', 'success');
+          await loadSaved();
+        } catch (err) {
+          notice($('#page-status'), err.message);
+          btn.disabled = false;
+        }
+      });
+    }
+
+    await Promise.allSettled([loadMetrics(), loadRecent(), loadSaved()]);
   })();
 }
 

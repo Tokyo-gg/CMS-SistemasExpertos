@@ -49,6 +49,7 @@ const postSchema = new mongoose.Schema(
       enum: Object.values(POST_STATUS),
       default: POST_STATUS.DRAFT,
     },
+    viewsCount: { type: Number, default: 0, min: 0 },
     publishedAt: { type: Date, default: null },
   },
   {
@@ -63,6 +64,7 @@ const postSchema = new mongoose.Schema(
 );
 
 postSchema.index({ status: 1, publishedAt: -1 });
+postSchema.index({ status: 1, viewsCount: -1 });
 postSchema.index({ tags: 1 });
 postSchema.index({ title: 'text', excerpt: 'text' }, { default_language: 'spanish', weights: { title: 5, excerpt: 1 } });
 

@@ -74,6 +74,11 @@
     <section aria-labelledby="explore-title">
       <h2 id="explore-title" class="visually-hidden">Explorar publicaciones</h2>
 
+      <div id="feed-tabs" class="feed-tabs" role="tablist" aria-label="Tipo de feed" hidden>
+        <button type="button" class="filtro filtro--sm is-active" data-feed="all" role="tab" aria-selected="true">Explorar</button>
+        <button type="button" class="filtro filtro--sm" data-feed="following" role="tab" aria-selected="false">Siguiendo</button>
+      </div>
+
       <form id="filters" class="mb-4">
         <div class="buscador-linea">
           <div class="buscador-linea__campo">
@@ -92,6 +97,7 @@
               <option value="recent">Más recientes</option>
               <option value="popular">Más gustados</option>
               <option value="discussed">Más comentados</option>
+              <option value="views">Más leídos</option>
             </select>
           </div>
           <button type="submit" class="btn-guardar">Buscar</button>

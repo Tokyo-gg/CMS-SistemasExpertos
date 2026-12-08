@@ -30,6 +30,24 @@ export async function listComments(postId, { page = 1, limit = 20 } = {}) {
   return { items, pagination: { page: p, limit: l, total, totalPages: Math.ceil(total / l) } };
 }
 
+export async function updateComment(commentId, userId, data = {}) {
+  if (typeof data.body !== 'string') throw new AppError('El comentario es obligatorio', 400);
+  const body = data.body.trim();
+  if (!body) throw new AppError('El comentario no puede estar vacío', 400);
+
+  const comment = await Comment.findById(commentId);
+  if (!comment || comment.status !== COMMENT_STATUS.VISIBLE) {
+    throw new AppError('Comentario no encontrado', 404);
+  }
+  if (!comment.authorId.equals(userId)) {
+    throw new AppError('Solo puedes editar tus propios comentarios', 403);
+  }
+
+  comment.body = body;
+  await comment.save();
+  return comment.populate('authorId', AUTHOR_FIELDS);
+}
+
 export async function hideComment(commentId, user) {
   const comment = await Comment.findById(commentId);
   if (!comment) throw new AppError('Comentario no encontrado', 404);
