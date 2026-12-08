@@ -2259,40 +2259,6 @@ textarea {
   margin: 0 0 0.65rem;
 }
 
-#admin-tabs {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.45rem;
-  padding-bottom: 1rem;
-  border-bottom: 2px solid var(--tinta);
-}
-
-#admin-tabs .filtro {
-  min-width: 122px;
-  min-height: 40px;
-  padding: 0.4rem 0.95rem;
-  justify-content: center;
-  border-color: var(--borde-suave);
-  background-color: var(--campo);
-  color: var(--tinta);
-}
-
-#admin-tabs .filtro:hover {
-  border-color: var(--tinta);
-  background-color: var(--hover-suave);
-  color: var(--tinta);
-}
-
-#admin-tabs .filtro.is-active {
-  background-color: var(--acento);
-  border-color: var(--acento);
-  color: #faf8f5;
-}
-
-[data-bs-theme="dark"] #admin-tabs .filtro.is-active {
-  color: #171214;
-}
-
 .editorial-table-wrap {
   border: 2px solid var(--tinta);
   background-color: var(--campo);
