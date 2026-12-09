@@ -1,0 +1,546 @@
+{
+  "info": {
+    "_postman_id": "761d2e23-c147-4d81-9a28-f0e97125e049",
+    "name": "Punto CMS API",
+    "description": "Colección de la API REST de Punto CMS. Configure baseUrl (por defecto http://localhost:3000/api), use Login para guardar el token JWT y reemplace los IDs de ejemplo por valores reales. Los endpoints protegidos usan automáticamente {{token}}.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{token}}",
+        "type": "string"
+      }
+    ]
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:3000/api", "type": "string" },
+    { "key": "token", "value": "", "type": "string" },
+    { "key": "userId", "value": "REPLACE_WITH_USER_ID", "type": "string" },
+    { "key": "blogId", "value": "REPLACE_WITH_BLOG_ID", "type": "string" },
+    { "key": "blogSlug", "value": "REPLACE_WITH_BLOG_SLUG", "type": "string" },
+    { "key": "postId", "value": "REPLACE_WITH_POST_ID", "type": "string" },
+    { "key": "postSlug", "value": "REPLACE_WITH_POST_SLUG", "type": "string" },
+    { "key": "commentId", "value": "REPLACE_WITH_COMMENT_ID", "type": "string" },
+    { "key": "categoryId", "value": "REPLACE_WITH_CATEGORY_ID", "type": "string" },
+    { "key": "categorySlug", "value": "REPLACE_WITH_CATEGORY_SLUG", "type": "string" }
+  ],
+  "item": [
+    {
+      "name": "Salud y categorías",
+      "item": [
+        {
+          "name": "Health check",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/health",
+            "description": "Comprueba la disponibilidad de la API y la conexión a la base de datos."
+          }
+        },
+        {
+          "name": "Listar categorías activas",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/categories",
+            "description": "Lista pública de categorías activas."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Autenticación y perfil",
+      "item": [
+        {
+          "name": "Registrar usuario",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Nuevo Autor\",\n  \"username\": \"nuevo_autor\",\n  \"email\": \"autor@example.com\",\n  \"password\": \"CambiarPassword123!\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": "{{baseUrl}}/auth/register",
+            "description": "Crea una cuenta. Use un correo y username únicos."
+          }
+        },
+        {
+          "name": "Iniciar sesión",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const response = pm.response.json();",
+                  "if (response?.data?.token) {",
+                  "  pm.collectionVariables.set('token', response.data.token);",
+                  "  if (response.data.user?._id) pm.collectionVariables.set('userId', response.data.user._id);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"sofia@punto.local\",\n  \"password\": \"AutorPunto123!\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": "{{baseUrl}}/auth/login",
+            "description": "Guarda automáticamente el JWT devuelto en {{token}} para las siguientes solicitudes protegidas. Use las credenciales de seed o las propias."
+          }
+        },
+        {
+          "name": "Obtener mi perfil",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/auth/me"
+          }
+        },
+        {
+          "name": "Actualizar mi perfil",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Nombre actualizado\",\n  \"bio\": \"Una breve biografía.\",\n  \"avatarUrl\": \"https://example.com/avatar.jpg\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": "{{baseUrl}}/auth/me"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Blogs",
+      "item": [
+        {
+          "name": "Listar blogs",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "GET",
+            "url": "{{baseUrl}}/blogs?limit=6"
+          }
+        },
+        {
+          "name": "Obtener blog por slug",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "GET",
+            "url": "{{baseUrl}}/blogs/{{blogSlug}}"
+          }
+        },
+        {
+          "name": "RSS de blog",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "GET",
+            "url": "{{baseUrl}}/blogs/{{blogSlug}}/rss.xml",
+            "description": "Feed RSS 2.0 del blog."
+          }
+        },
+        {
+          "name": "Estado de seguimiento de blog",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "GET",
+            "url": "{{baseUrl}}/blogs/{{blogId}}/follow",
+            "description": "La autenticación es opcional; con token indica si el usuario actual sigue el blog."
+          }
+        },
+        {
+          "name": "Seguir blog",
+          "request": {
+            "method": "PUT",
+            "url": "{{baseUrl}}/blogs/{{blogId}}/follow"
+          }
+        },
+        {
+          "name": "Dejar de seguir blog",
+          "request": {
+            "method": "DELETE",
+            "url": "{{baseUrl}}/blogs/{{blogId}}/follow"
+          }
+        },
+        {
+          "name": "Obtener mi blog",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/me/blog"
+          }
+        },
+        {
+          "name": "Crear blog",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Mi blog\",\n  \"slug\": \"mi-blog\",\n  \"description\": \"Descripción del blog.\",\n  \"logoUrl\": \"https://example.com/logo.png\",\n  \"coverUrl\": \"https://example.com/cover.jpg\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": "{{baseUrl}}/blogs"
+          }
+        },
+        {
+          "name": "Actualizar blog",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Mi blog actualizado\",\n  \"description\": \"Descripción actualizada.\",\n  \"logoUrl\": \"https://example.com/logo.png\",\n  \"coverUrl\": \"https://example.com/cover.jpg\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": "{{baseUrl}}/blogs/{{blogId}}"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Publicaciones",
+      "item": [
+        {
+          "name": "Listar publicaciones públicas",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "GET",
+            "url": "{{baseUrl}}/posts?q=&category={{categorySlug}}&tag=&author=&blogId=&following=false&sort=recent&page=1&limit=10",
+            "description": "Filtros opcionales disponibles: q, category, tag, author, blogId, following, sort, page y limit."
+          }
+        },
+        {
+          "name": "Obtener publicación pública por slug",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "GET",
+            "url": "{{baseUrl}}/posts/{{postSlug}}"
+          }
+        },
+        {
+          "name": "Estadísticas del autor",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/me/stats"
+          }
+        },
+        {
+          "name": "Listar mis publicaciones",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/me/posts?status=&q=&page=1&limit=10"
+          }
+        },
+        {
+          "name": "Obtener mi publicación para editar",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/me/posts/{{postId}}"
+          }
+        },
+        {
+          "name": "Listar mis publicaciones guardadas",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/me/bookmarks?page=1&limit=10"
+          }
+        },
+        {
+          "name": "Crear borrador",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const response = pm.response.json();",
+                  "if (response?.data?.post?._id) pm.collectionVariables.set('postId', response.data.post._id);",
+                  "if (response?.data?.post?.slug) pm.collectionVariables.set('postSlug', response.data.post.slug);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Introducción a MongoDB\",\n  \"excerpt\": \"Una guía breve para empezar.\",\n  \"content\": \"Contenido del artículo en Markdown.\",\n  \"coverUrl\": \"https://example.com/cover.jpg\",\n  \"categoryId\": \"{{categoryId}}\",\n  \"tags\": [\"mongodb\", \"backend\"]\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": "{{baseUrl}}/posts",
+            "description": "Crea un borrador. categoryId debe ser un ID de categoría existente."
+          }
+        },
+        {
+          "name": "Actualizar publicación",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Introducción a MongoDB actualizada\",\n  \"excerpt\": \"Resumen actualizado.\",\n  \"content\": \"El contenido debe tener al menos 50 caracteres para publicar.\",\n  \"categoryId\": \"{{categoryId}}\",\n  \"tags\": [\"mongodb\", \"actualizado\"]\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": "{{baseUrl}}/posts/{{postId}}"
+          }
+        },
+        {
+          "name": "Publicar o retirar publicación",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"published\": true\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": "{{baseUrl}}/posts/{{postId}}/publish",
+            "description": "Para publicar se requiere título y contenido de al menos 50 caracteres. Use published=false para retirar."
+          }
+        },
+        {
+          "name": "Archivar publicación",
+          "request": {
+            "method": "DELETE",
+            "url": "{{baseUrl}}/posts/{{postId}}",
+            "description": "Eliminación lógica: cambia el estado de la publicación a archived."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Comentarios, reacciones y guardados",
+      "item": [
+        {
+          "name": "Listar comentarios",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "GET",
+            "url": "{{baseUrl}}/posts/{{postId}}/comments?page=1&limit=10"
+          }
+        },
+        {
+          "name": "Crear comentario",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"body\": \"Un comentario sobre esta publicación.\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": "{{baseUrl}}/posts/{{postId}}/comments"
+          }
+        },
+        {
+          "name": "Editar comentario propio",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"body\": \"Texto actualizado del comentario.\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": "{{baseUrl}}/comments/{{commentId}}"
+          }
+        },
+        {
+          "name": "Ocultar comentario",
+          "request": {
+            "method": "DELETE",
+            "url": "{{baseUrl}}/comments/{{commentId}}",
+            "description": "Oculta el comentario según los permisos del autor de la publicación, autor del comentario o admin."
+          }
+        },
+        {
+          "name": "Consultar reacciones",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "GET",
+            "url": "{{baseUrl}}/posts/{{postId}}/reactions",
+            "description": "La autenticación es opcional; si se envía, la respuesta puede incluir las reacciones propias."
+          }
+        },
+        {
+          "name": "Alternar reacción like",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"type\": \"like\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": "{{baseUrl}}/posts/{{postId}}/reactions",
+            "description": "Agrega o quita la reacción like (toggle)."
+          }
+        },
+        {
+          "name": "Agregar reacción like",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"type\": \"like\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": "{{baseUrl}}/posts/{{postId}}/reactions",
+            "description": "Agrega una reacción sin duplicarla."
+          }
+        },
+        {
+          "name": "Quitar reacción",
+          "request": {
+            "method": "DELETE",
+            "url": "{{baseUrl}}/posts/{{postId}}/reactions/like"
+          }
+        },
+        {
+          "name": "Consultar estado de guardado",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "GET",
+            "url": "{{baseUrl}}/posts/{{postId}}/bookmark",
+            "description": "La autenticación es opcional; sin sesión indica saved=false."
+          }
+        },
+        {
+          "name": "Guardar publicación",
+          "request": {
+            "method": "PUT",
+            "url": "{{baseUrl}}/posts/{{postId}}/bookmark"
+          }
+        },
+        {
+          "name": "Quitar de guardados",
+          "request": {
+            "method": "DELETE",
+            "url": "{{baseUrl}}/posts/{{postId}}/bookmark"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Administración (requiere admin)",
+      "item": [
+        {
+          "name": "Estadísticas de administración",
+          "request": { "method": "GET", "url": "{{baseUrl}}/admin/stats" }
+        },
+        {
+          "name": "Listar usuarios",
+          "request": { "method": "GET", "url": "{{baseUrl}}/admin/users" }
+        },
+        {
+          "name": "Cambiar estado de usuario",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"inactive\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": "{{baseUrl}}/admin/users/{{userId}}/status",
+            "description": "status admite active o inactive."
+          }
+        },
+        {
+          "name": "Listar blogs (admin)",
+          "request": { "method": "GET", "url": "{{baseUrl}}/admin/blogs" }
+        },
+        {
+          "name": "Cambiar estado de blog",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"inactive\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": "{{baseUrl}}/admin/blogs/{{blogId}}/status",
+            "description": "status admite active o inactive."
+          }
+        },
+        {
+          "name": "Listar publicaciones (admin)",
+          "request": { "method": "GET", "url": "{{baseUrl}}/admin/posts" }
+        },
+        {
+          "name": "Cambiar estado de publicación",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"archived\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": "{{baseUrl}}/admin/posts/{{postId}}/status",
+            "description": "status admite archived o draft."
+          }
+        },
+        {
+          "name": "Listar comentarios (admin)",
+          "request": { "method": "GET", "url": "{{baseUrl}}/admin/comments" }
+        },
+        {
+          "name": "Cambiar estado de comentario",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"hidden\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": "{{baseUrl}}/admin/comments/{{commentId}}/status",
+            "description": "status admite hidden o visible."
+          }
+        },
+        {
+          "name": "Listar categorías (admin)",
+          "request": { "method": "GET", "url": "{{baseUrl}}/admin/categories" }
+        },
+        {
+          "name": "Crear categoría",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Nueva categoría\",\n  \"slug\": \"nueva-categoria\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": "{{baseUrl}}/admin/categories",
+            "description": "Operación exclusiva de administración."
+          }
+        },
+        {
+          "name": "Actualizar categoría",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Categoría actualizada\",\n  \"slug\": \"categoria-actualizada\",\n  \"status\": \"active\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": "{{baseUrl}}/admin/categories/{{categoryId}}"
+          }
+        }
+      ]
+    }
+  ]
+}
