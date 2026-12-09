@@ -8,6 +8,7 @@ Demo en línea: https://cms-sistemasexpertos.onrender.com
 Integrantes: 
 - Gerardo Antonio González Vargas 20171031364
 - Andrée Gabriel Varela Guerrero 20221002503
+-Pablo Cesar Flores Rivera 20201004846
 
 ## Estructura
 
