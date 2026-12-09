@@ -2317,8 +2317,19 @@ textarea {
   gap: 0.5rem;
 }
 
-.table-actions .filtro--sm,
-.table-actions .btn-outline-danger {
+.filtro--peligro {
+  color: var(--err-fg);
+  background-color: var(--err-bg);
+  border-color: var(--acento);
+}
+
+.filtro--peligro:hover:not(:disabled) {
+  background-color: var(--acento);
+  color: var(--papel);
+  border-color: var(--acento);
+}
+
+.table-actions .filtro--sm {
   min-height: 36px;
   padding: 0.3rem 0.85rem;
   line-height: 1.2;
@@ -2335,7 +2346,14 @@ body[data-page="admin"] .editorial-table-wrap .table tbody td:nth-child(2) {
 }
 
 body[data-page="admin"] .status-tag {
-  min-width: 108px;
+  min-width: 112px;
+  min-height: 36px;
+  padding: 0.3rem 0.85rem;
+  border-width: 2px;
+  font-size: 0.88rem;
+  font-weight: 700;
+  font-stretch: 85%;
+  line-height: 1.2;
   text-transform: capitalize;
   letter-spacing: 0;
 }
@@ -2356,19 +2374,18 @@ body[data-page="admin"] .table-actions .filtro--sm:hover:not(:disabled) {
   color: var(--papel);
 }
 
-body[data-page="admin"] .table-actions .btn-outline-danger {
+body[data-page="admin"] .table-actions .filtro--peligro {
   background-color: var(--err-bg);
   color: var(--err-fg);
   border-color: var(--acento);
 }
 
-body[data-page="admin"] .table-actions .btn-outline-danger:hover:not(:disabled) {
+body[data-page="admin"] .table-actions .filtro--peligro:hover:not(:disabled) {
   background-color: var(--acento);
   color: var(--papel);
   border-color: var(--acento);
 }
 
-body[data-page="admin"] .table-actions .btn-outline-danger,
 body[data-page="admin"] .table-actions button[data-action="enable"],
 body[data-page="admin"] .table-actions button[data-action="disable"] {
   min-width: 112px;

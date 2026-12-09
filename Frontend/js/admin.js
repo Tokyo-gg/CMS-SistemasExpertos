@@ -51,7 +51,7 @@ import { requireUser } from './auth.js';
 
     return (
       '<div class="table-actions">' +
-      button(removed ? 'enable' : 'disable', removed ? onLabel : offLabel, removed ? 'filtro filtro--sm' : 'btn btn-outline-danger') +
+      button(removed ? 'enable' : 'disable', removed ? onLabel : offLabel, removed ? 'filtro filtro--sm' : 'filtro filtro--sm filtro--peligro') +
       (kind === 'categories' ? button('edit', 'Editar', 'filtro filtro--sm') : '') +
       '</div>'
     );
